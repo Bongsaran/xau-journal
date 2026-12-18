@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>XAUUSD H1 Forward Test — Cent Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* ปรับแต่งการแสดงผลบนมือถือให้ลื่นและไม่เด้ง */
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* ซ่อน Scrollbar แนวนอนของแท็บฟิลเตอร์ */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* ปรับสีไอคอนปฏิทินในโหมดมืด */
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Container หลักสำหรับ Mobile-First -->
+  <div class="max-w-md mx-auto px-3.5 pt-4">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-slate-950 font-bold text-sm">
+          Au
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-slate-100 leading-tight">XAUUSD H1 Tracker</h1>
+          <p class="text-[11px] text-slate-400">Breakout 10 / 2.25 ATR / RR 2.5 • Cent</p>
+        </div>
+      </div>
+      <button
+        id="btnOpenSettings"
+        type="button"
+        aria-label="ตั้งค่าและสำรองข้อมูล"
+        class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-amber-400 hover:border-slate-700 active:scale-95 transition"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- 1. Dashboard สรุปผล -->
+    <section id="dashboard" class="space-y-2.5 mb-5">
+      <!-- การ์ดยอดพอร์ตหลัก -->
+      <div class="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-900/80 border border-slate-800/90 p-4 shadow-xl">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs text-slate-400 font-medium">ยอดพอร์ตปัจจุบัน (Balance)</p>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="statBalanceUsc" class="text-2xl font-bold tracking-tight text-white">3,000.00</span>
+              <span class="text-xs font-semibold text-amber-400">USC</span>
+            </div>
+            <p id="statBalanceUsd" class="text-xs text-slate-400 mt-0.5">≈ $30.00 USD</p>
+          </div>
+          <div class="text-right">
+            <span id="statNetPctBadge" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">
+              0.00%
+            </span>
+            <p id="statNetUsc" class="text-[11px] text-slate-400 mt-1">สุทธิ 0.00 USC</p>
+          </div>
+        </div>
+
+        <!-- แถบสถิติย่อย: Win Rate รวม + แยกฝั่ง -->
+        <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-slate-800/80">
+          <div>
+            <p class="text-[10px] text-slate-400 uppercase">Win Rate รวม</p>
+            <p id="statWinRate" class="text-sm font-bold text-slate-100 mt-0.5">0.0%</p>
+            <p id="statClosedCount" class="text-[10px] text-slate-500">0 ไม้ที่ปิดแล้ว</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-emerald-400/90 uppercase">Long (Buy)</p>
+            <p id="statLongWr" class="text-sm font-bold text-emerald-400 mt-0.5">0.0%</p>
+            <p id="statLongCount" class="text-[10px] text-slate-500">0/0 ไม้</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-rose-400/90 uppercase">Short (Sell)</p>
+            <p id="statShortWr" class="text-sm font-bold text-rose-400 mt-0.5">0.0%</p>
+            <p id="statShortCount" class="text-[10px] text-slate-500">0/0 ไม้</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- การ์ดสถิติความเสี่ยง & คุณภาพการเข้าออเดอร์ -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">Profit Factor</span>
+            <span class="text-[10px] text-slate-500">Max DD</span>
+          </div>
+          <div class="flex items-baseline justify-between mt-1">
+            <span id="statPF" class="text-lg font-bold text-slate-100">0.00</span>
+            <span id="statMaxDD" class="text-sm font-semibold text-rose-400">0.00%</span>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">Avg Slippage</span>
+            <span class="text-[10px] text-slate-500">Delay เฉลี่ย</span>
+          </div>
+          <div class="flex items-baseline justify-between mt-1">
+            <div>
+              <span id="statAvgSlipPips" class="text-base font-bold text-slate-100">0.0</span>
+              <span class="text-[10px] text-slate-400">pips</span>
+            </div>
+            <span id="statAvgDelay" class="text-xs font-semibold text-sky-400">0.0 น.</span>
+          </div>
+          <p id="statAvgSlipUsd" class="text-[10px] text-slate-500 mt-0.5">$0.00 / ไม้</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. แถบกรองรายการ (Filter Pills) -->
+    <section class="mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-sm font-semibold text-slate-200">ประวัติการเทรด (<span id="tradeCountLabel">0</span>)</h2>
+        <button
+          id="btnQuickExportCsv"
+          type="button"
+          class="text-xs text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1 py-1 px-2 rounded-lg hover:bg-amber-500/10 transition"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export CSV
+        </button>
+      </div>
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="filterBar">
+        <button data-filter="ALL" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition shrink-0">ทั้งหมด</button>
+        <button data-filter="OPEN" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">OPEN</button>
+        <button data-filter="BUY" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">BUY (Long)</button>
+        <button data-filter="SELL" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">SELL (Short)</button>
+      </div>
+    </section>
+
+    <!-- 3. รายการประวัติการเทรด (Trade Log) -->
+    <section id="tradeList" class="space-y-2.5">
+      <!-- Render ด้วย JavaScript -->
+    </section>
+
+  </div>
+
+  <!-- ปุ่มลอยสำหรับเพิ่มออเดอร์ (กดง่ายด้วยนิ้วโป้ง) -->
+  <div class="fixed bottom-5 left-0 right-0 z-30 pointer-events-none">
+    <div class="max-w-md mx-auto px-4 flex justify-end">
+      <button
+        id="btnAddTrade"
+        type="button"
+        class="pointer-events-auto flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/30 hover:brightness-105 active:scale-95 transition"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        บันทึกไม้ใหม่
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: เพิ่ม / แก้ไขออเดอร์ -->
+  <div id="tradeModal" class="fixed inset-0 z-40 hidden">
+    <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" id="tradeModalBackdrop"></div>
+    <div class="relative z-10 max-w-md mx-auto h-full flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-h-[92vh] overflow-y-auto bg-slate-900 border-t sm:border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="modalTitle" class="text-base font-bold text-white">บันทึกออเดอร์ใหม่</h3>
+          <button id="btnCloseTradeModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="tradeForm" class="space-y-3.5">
+          <input type="hidden" id="tradeId" />
+
+          <!-- ปุ่มสลับ BUY / SELL -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btnSideBuy" class="py-3 rounded-xl font-bold text-sm border transition">
+              🟢 BUY (Long)
+            </button>
+            <button type="button" id="btnSideSell" class="py-3 rounded-xl font-bold text-sm border transition">
+              🔴 SELL (Short)
+            </button>
+          </div>
+
+          <!-- วัน/เวลา & Delay -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="col-span-2">
+              <label class="block text-[11px] text-slate-400 mb-1">วัน / เวลาเข้าออเดอร์</label>
+              <input id="inputDateTime" type="datetime-local" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Delay (นาที)</label>
+              <input id="inputDelay" type="number" step="1" min="0" placeholder="6" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <!-- Bot Close Price & Actual Entry -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">ราคา Bot (Close)</label>
+              <input id="inputBotPrice" type="number" step="0.01" required placeholder="3638.53" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">ราคากดจริง (MT5)</label>
+              <input id="inputActualEntry" type="number" step="0.01" required placeholder="3638.00" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <!-- กล่องแสดง Slippage อัตโนมัติ -->
+          <div id="slippagePreviewBox" class="rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between">
+            <span class="text-xs text-slate-400">Slippage คำนวณอัตโนมัติ</span>
+            <span id="slippagePreviewText" class="text-xs font-bold text-slate-300">กรอกราคาเพื่อคำนวณ</span>
+          </div>
+
+          <!-- SL / TP / Lot -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">SL</label>
+              <input id="inputSL" type="number" step="0.01" placeholder="3669.54" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">TP</label>
+              <input id="inputTP" type="number" step="0.01" placeholder="3561.03" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Lot (Cent)</label>
+              <input id="inputLot" type="number" step="0.01" min="0.01" value="0.01" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <!-- สถานะออเดอร์ -->
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1.5">สถานะออเดอร์</label>
+            <div class="grid grid-cols-4 gap-1.5" id="statusGroup">
+              <button type="button" data-status="OPEN" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">OPEN</button>
+              <button type="button" data-status="TP" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">TP</button>
+              <button type="button" data-status="SL" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">SL</button>
+              <button type="button" data-status="MANUAL" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">MANUAL</button>
+            </div>
+          </div>
+
+          <!-- กำไร/ขาดทุนสุทธิ (USC) -->
+          <div id="pnlSection">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] text-slate-400">กำไร / ขาดทุนสุทธิ (หน่วย USC)</label>
+              <span id="pnlUsdPreview" class="text-[11px] font-medium text-amber-400">≈ $0.00 USD</span>
+            </div>
+            <input id="inputPnlUsc" type="number" step="0.01" placeholder="เช่น +77.50 หรือ -31.00" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <!-- หมายเหตุ -->
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">หมายเหตุสั้น ๆ (ถ้ามี)</label>
+            <input id="inputNote" type="text" placeholder="เช่น ชนข่าว CPI, ถือข้ามสัปดาห์, กดช้า" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <!-- ปุ่มบันทึก -->
+          <div class="pt-2">
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 active:scale-[0.98] transition">
+              บันทึกข้อมูล
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: ตั้งค่า & จัดการข้อมูล -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden">
+    <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" id="settingsModalBackdrop"></div>
+    <div class="relative z-10 max-w-md mx-auto h-full flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full bg-slate-900 border-t sm:border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">ตั้งค่าพอร์ต & สำรองข้อมูล</h3>
+          <button id="btnCloseSettingsModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- ทุนเริ่มต้น -->
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">ทุนเริ่มต้นบัญชี Cent (หน่วย USC)</label>
+          <div class="flex gap-2">
+            <input id="inputInitialUsc" type="number" step="100" min="100" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            <button id="btnSaveInitialUsc" type="button" class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs active:scale-95 transition">
+              บันทึก
+            </button>
+          </div>
+          <p id="initialUsdHint" class="text-[11px] text-slate-500 mt-1">ค่าเริ่มต้น: 3,000 USC (= $30.00 USD)</p>
+        </div>
+
+        <!-- ปุ่ม Export / Import -->
+        <div class="pt-3 border-t border-slate-800 space-y-2">
+          <p class="text-xs font-semibold text-slate-300">ส่งออกและสำรองข้อมูล</p>
+          <button id="btnExportCsv" type="button" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition">
+            Export CSV (เปิดใน Excel / Google Sheets)
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnExportJson" type="button" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+              สำรองไฟล์ JSON
+            </button>
+            <label class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold text-center cursor-pointer transition">
+              นำเข้า JSON
+              <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- ล้างข้อมูลทั้งหมด -->
+        <div class="pt-3 border-t border-slate-800">
+          <button id="btnClearAll" type="button" class="w-full py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition">
+            ล้างประวัติการเทรดทั้งหมด
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: ยืนยันการลบ (แทน confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="confirmBackdrop"></div>
+    <div class="relative z-10 w-full max-w-xs bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl text-center">
+      <h4 id="confirmTitle" class="text-sm font-bold text-white mb-1.5">ยืนยันการลบ</h4>
+      <p id="confirmMessage" class="text-xs text-slate-400 mb-4">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btnConfirmCancel" type="button" class="py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">ยกเลิก</button>
+        <button id="btnConfirmOk" type="button" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast แจ้งเตือน (แทน alert()) -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white shadow-xl transition-all"></div>
+
+  <script>
+    /**
+     * XAUUSD H1 Breakout Forward Test Tracker
+     * จัดเก็บข้อมูลทั้งหมดใน localStorage ของเบราว์เซอร์
+     */
+    const STORAGE_KEY = 'xau_h1_forward_test_v1';
+
+    // สถานะแอปพลิเคชัน
+    let state = {
+      initialBalanceUsc: 3000, // ทุนเริ่มต้น 3,000 USC ($30)
+      trades: []
+    };
+
+    let currentFilter = 'ALL';
+    let formSide = 'BUY';
+    let formStatus = 'OPEN';
+    let confirmCallback = null;
+
+    // โหลดข้อมูลจาก localStorage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.initialBalanceUsc === 'number' && parsed.initialBalanceUsc > 0) {
+            state.initialBalanceUsc = parsed.initialBalanceUsc;
+          }
+          if (Array.isArray(parsed.trades)) {
+            state.trades = parsed.trades;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load state:', err);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('ไม่สามารถบันทึกข้อมูลลงเครื่องได้', true);
+      }
+    }
+
+    // แสดง Toast แจ้งเตือน
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.className = `fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl ${
+        isError ? 'bg-rose-950 border-rose-700 text-rose-200' : 'bg-slate-800 border-amber-500/40 text-amber-300'
+      }`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // แสดง Modal ยืนยัน
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // คำนวณ Slippage (1 pip = $0.10)
+    // บวก (+) = ได้เปรียบ, ลบ (-) = เสียเปรียบ
+    function calcSlippage(side, botPrice, actualEntry) {
+      if (isNaN(botPrice) || isNaN(actualEntry)) return { usd: 0, pips: 0 };
+      const usd = side === 'BUY' ? (botPrice - actualEntry) : (actualEntry - botPrice);
+      const pips = usd / 0.10;
+      return { usd, pips };
+    }
+
+    // ฟอร์แมตตัวเลข
+    function fmtNum(num, digits = 2) {
+      return Number(num || 0).toLocaleString('en-US', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    // ฟอร์แมตวันเวลาปัจจุบันสำหรับ input datetime-local
+    function getNowLocalInput() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset();
+      const local = new Date(now.getTime() - offset * 60000);
+      return local.toISOString().slice(0, 16);
+    }
+
+    // อัปเดต Dashboard ทั้งหมด
+    function renderDashboard() {
+      const closedTrades = state.trades
+        .filter(t => t.status !== 'OPEN')
+        .sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+
+      let netUsc = 0;
+      let grossProfit = 0;
+      let grossLoss = 0;
+      let wins = 0;
+
+      let longTotal = 0, longWins = 0;
+      let shortTotal = 0, shortWins = 0;
+
+      // คำนวณ Equity Curve & Max Drawdown (%)
+      let equity = state.initialBalanceUsc;
+      let peak = state.initialBalanceUsc;
+      let maxDDPct = 0;
+
+      closedTrades.forEach(t => {
+        const pnl = Number(t.pnlUsc) || 0;
+        netUsc += pnl;
+        equity += pnl;
+
+        if (equity > peak) peak = equity;
+        if (peak > 0) {
+          const dd = ((peak - equity) / peak) * 100;
+          if (dd > maxDDPct) maxDDPct = dd;
+        }
+
+        if (pnl >= 0) {
+          grossProfit += pnl;
+          wins++;
+        } else {
+          grossLoss += Math.abs(pnl);
+        }
+
+        if (t.side === 'BUY') {
+          longTotal++;
+          if (pnl >= 0) longWins++;
+        } else {
+          shortTotal++;
+          if (pnl >= 0) shortWins++;
+        }
+      });
+
+      const currentBalanceUsc = state.initialBalanceUsc + netUsc;
+      const netPct = state.initialBalanceUsc > 0 ? (netUsc / state.initialBalanceUsc) * 100 : 0;
+      const winRate = closedTrades.length > 0 ? (wins / closedTrades.length) * 100 : 0;
+      const longWr = longTotal > 0 ? (longWins / longTotal) * 100 : 0;
+      const shortWr = shortTotal > 0 ? (shortWins / shortTotal) * 100 : 0;
+      const pf = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 99.99 : 0);
+
+      // ค่าเฉลี่ย Slippage & Delay จากทุกไม้ที่บันทึก
+      let totalSlipUsd = 0;
+      let totalDelay = 0;
+      let delayCount = 0;
+      state.trades.forEach(t => {
+        const s = calcSlippage(t.side, Number(t.botPrice), Number(t.actualEntry));
+        totalSlipUsd += s.usd;
+        if (t.delay !== '' && t.delay !== null && !isNaN(Number(t.delay))) {
+          totalDelay += Number(t.delay);
+          delayCount++;
+        }
+      });
+
+      const avgSlipUsd = state.trades.length > 0 ? totalSlipUsd / state.trades.length : 0;
+      const avgSlipPips = avgSlipUsd / 0.10;
+      const avgDelay = delayCount > 0 ? totalDelay / delayCount : 0;
+
+      // อัปเดต DOM
+      document.getElementById('statBalanceUsc').textContent = fmtNum(currentBalanceUsc, 2);
+      document.getElementById('statBalanceUsd').textContent = `≈ $${fmtNum(currentBalanceUsc / 100, 2)} USD`;
+
+      const pctEl = document.getElementById('statNetPctBadge');
+      pctEl.textContent = `${netPct >= 0 ? '+' : ''}${fmtNum(netPct, 2)}%`;
+      pctEl.className = `inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold ${
+        netPct > 0 ? 'bg-emerald-500/15 text-emerald-400' :
+        netPct < 0 ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-800 text-slate-300'
+      }`;
+
+      document.getElementById('statNetUsc').textContent = `สุทธิ ${netUsc >= 0 ? '+' : ''}${fmtNum(netUsc, 2)} USC`;
+      document.getElementById('statWinRate').textContent = `${fmtNum(winRate, 1)}%`;
+      document.getElementById('statClosedCount').textContent = `${closedTrades.length} ไม้ที่ปิดแล้ว`;
+
+      document.getElementById('statLongWr').textContent = `${fmtNum(longWr, 1)}%`;
+      document.getElementById('statLongCount').textContent = `${longWins}/${longTotal} ไม้`;
+      document.getElementById('statShortWr').textContent = `${fmtNum(shortWr, 1)}%`;
+      document.getElementById('statShortCount').textContent = `${shortWins}/${shortTotal} ไม้`;
+
+      const pfEl = document.getElementById('statPF');
+      pfEl.textContent = pf >= 99 ? '∞' : fmtNum(pf, 2);
+      pfEl.className = `text-lg font-bold ${pf >= 1.2 ? 'text-emerald-400' : pf > 0 && pf < 1 ? 'text-rose-400' : 'text-slate-100'}`;
+
+      document.getElementById('statMaxDD').textContent = `${fmtNum(maxDDPct, 2)}%`;
+
+      const slipEl = document.getElementById('statAvgSlipPips');
+      slipEl.textContent = `${avgSlipPips > 0 ? '+' : ''}${fmtNum(avgSlipPips, 1)}`;
+      slipEl.className = `text-base font-bold ${avgSlipPips > 0 ? 'text-emerald-400' : avgSlipPips < 0 ? 'text-rose-400' : 'text-slate-100'}`;
+
+      document.getElementById('statAvgSlipUsd').textContent = `${avgSlipUsd >= 0 ? '+' : '-'}$${fmtNum(Math.abs(avgSlipUsd), 2)} / ไม้`;
+      document.getElementById('statAvgDelay').textContent = `${fmtNum(avgDelay, 1)} น.`;
+    }
+
+    // แสดงรายการประวัติการเทรด
+    function renderTrades() {
+      const container = document.getElementById('tradeList');
+      let filtered = [...state.trades];
+
+      if (currentFilter === 'OPEN') {
+        filtered = filtered.filter(t => t.status === 'OPEN');
+      } else if (currentFilter === 'BUY' || currentFilter === 'SELL') {
+        filtered = filtered.filter(t => t.side === currentFilter);
+      }
+
+      // เรียงจากใหม่ไปเก่า
+      filtered.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+      document.getElementById('tradeCountLabel').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl bg-slate-900/50 border border-dashed border-slate-800 p-8 text-center">
+            <p class="text-sm font-medium text-slate-400">ยังไม่มีรายการเทรดในหมวดนี้</p>
+            <p class="text-xs text-slate-500 mt-1">กดปุ่ม "บันทึกไม้ใหม่" ด้านล่างเพื่อเริ่มเก็บสถิติ</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(t => {
+        const slip = calcSlippage(t.side, Number(t.botPrice), Number(t.actualEntry));
+        const slipColor = slip.pips >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        const slipLabel = slip.pips >= 0 ? 'ได้เปรียบ' : 'เสียเปรียบ';
+
+        const isBuy = t.side === 'BUY';
+        const sideBadge = isBuy
+          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+          : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+
+        let statusBadge = 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+        if (t.status === 'TP') statusBadge = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+        else if (t.status === 'SL') statusBadge = 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+        else if (t.status === 'MANUAL') statusBadge = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+
+        const pnlNum = Number(t.pnlUsc) || 0;
+        const pnlColor = pnlNum > 0 ? 'text-emerald-400' : pnlNum < 0 ? 'text-rose-400' : 'text-slate-300';
+        const dateStr = t.datetime ? t.datetime.replace('T', ' ') : '-';
+
+        return `
+          <article class="rounded-2xl bg-slate-900/90 border border-slate-800/90 p-3.5 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold border ${sideBadge}">${t.side}</span>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${statusBadge}">${t.status}</span>
+                <span class="text-[11px] text-slate-500 ml-1">${t.lot} Lot</span>
+              </div>
+              <span class="text-[11px] text-slate-400 font-mono">${dateStr}</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/60">
+              <div>
+                <p class="text-[10px] text-slate-500">Bot / กดจริง</p>
+                <p class="font-semibold text-slate-200 font-mono">${fmtNum(t.botPrice, 2)} → ${fmtNum(t.actualEntry, 2)}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] text-slate-500">Slippage (${slipLabel})</p>
+                <p class="font-bold ${slipColor} font-mono">${slip.pips > 0 ? '+' : ''}${fmtNum(slip.pips, 1)} pips (${slip.usd >= 0 ? '+' : '-'}$${fmtNum(Math.abs(slip.usd), 2)})</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-500">SL / TP</p>
+                <p class="text-slate-300 font-mono">${t.sl ? fmtNum(t.sl, 2) : '-'} / ${t.tp ? fmtNum(t.tp, 2) : '-'}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] text-slate-500">Delay</p>
+                <p class="text-sky-400 font-medium">${t.delay !== '' && t.delay !== null ? t.delay + ' นาที' : '-'}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between mt-2.5">
+              <div>
+                ${t.status === 'OPEN'
+                  ? `<span class="text-xs font-semibold text-sky-400">กำลังถือออเดอร์...</span>`
+                  : `<span class="text-sm font-bold ${pnlColor}">${pnlNum >= 0 ? '+' : ''}${fmtNum(pnlNum, 2)} USC</span>
+                     <span class="text-[11px] text-slate-500 ml-1">(${pnlNum >= 0 ? '+' : '-'}$${fmtNum(Math.abs(pnlNum) / 100, 2)})</span>`
+                }
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="editTrade('${t.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">
+                  ${t.status === 'OPEN' ? 'ปิดออเดอร์/แก้ไข' : 'แก้ไข'}
+                </button>
+                <button onclick="deleteTrade('${t.id}')" class="p-1.5 rounded-lg bg-slate-800/70 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition" aria-label="ลบ">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            ${t.note ? `<p class="mt-2 pt-2 border-t border-slate-800/70 text-[11px] text-slate-400">📝 ${escapeHtml(t.note)}</p>` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    // อัปเดต UI ปุ่ม BUY / SELL ในฟอร์ม
+    function setFormSide(side) {
+      formSide = side;
+      const btnBuy = document.getElementById('btnSideBuy');
+      const btnSell = document.getElementById('btnSideSell');
+      if (side === 'BUY') {
+        btnBuy.className = 'py-3 rounded-xl font-bold text-sm border bg-emerald-500/20 border-emerald-500 text-emerald-400 transition';
+        btnSell.className = 'py-3 rounded-xl font-bold text-sm border bg-slate-950 border-slate-800 text-slate-400 transition';
+      } else {
+        btnSell.className = 'py-3 rounded-xl font-bold text-sm border bg-rose-500/20 border-rose-500 text-rose-400 transition';
+        btnBuy.className = 'py-3 rounded-xl font-bold text-sm border bg-slate-950 border-slate-800 text-slate-400 transition';
+      }
+      updateSlippagePreview();
+    }
+
+    // อัปเดต UI ปุ่มสถานะในฟอร์ม
+    function setFormStatus(status) {
+      formStatus = status;
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        const s = btn.dataset.status;
+        if (s === status) {
+          btn.className = 'status-btn py-2 rounded-xl text-xs font-bold border bg-amber-500 text-slate-950 border-amber-500 transition';
+        } else {
+          btn.className = 'status-btn py-2 rounded-xl text-xs font-medium border bg-slate-950 text-slate-400 border-slate-800 transition';
+        }
+      });
+      const pnlInput = document.getElementById('inputPnlUsc');
+      if (status === 'OPEN') {
+        pnlInput.value = '';
+        pnlInput.disabled = true;
+        pnlInput.classList.add('opacity-50');
+        document.getElementById('pnlUsdPreview').textContent = 'ยังเปิดอยู่';
+      } else {
+        pnlInput.disabled = false;
+        pnlInput.classList.remove('opacity-50');
+        updatePnlPreview();
+      }
+    }
+
+    // พรีวิว Slippage แบบเรียลไทม์
+    function updateSlippagePreview() {
+      const bot = parseFloat(document.getElementById('inputBotPrice').value);
+      const actual = parseFloat(document.getElementById('inputActualEntry').value);
+      const textEl = document.getElementById('slippagePreviewText');
+
+      if (isNaN(bot) || isNaN(actual)) {
+        textEl.textContent = 'กรอกราคาเพื่อคำนวณ';
+        textEl.className = 'text-xs font-bold text-slate-400';
+        return;
+      }
+
+      const slip = calcSlippage(formSide, bot, actual);
+      const label = slip.pips >= 0 ? 'ได้เปรียบ' : 'เสียเปรียบ';
+      textEl.textContent = `${slip.pips > 0 ? '+' : ''}${fmtNum(slip.pips, 1)} pips (${slip.usd >= 0 ? '+' : '-'}$${fmtNum(Math.abs(slip.usd), 2)}) • ${label}`;
+      textEl.className = `text-xs font-bold ${slip.pips >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+    }
+
+    function updatePnlPreview() {
+      const val = parseFloat(document.getElementById('inputPnlUsc').value);
+      const el = document.getElementById('pnlUsdPreview');
+      if (isNaN(val)) {
+        el.textContent = '≈ $0.00 USD';
+        return;
+      }
+      el.textContent = `≈ ${val >= 0 ? '+' : '-'}$${fmtNum(Math.abs(val) / 100, 2)} USD`;
+    }
+
+    // เปิด Modal เพิ่มไม้ใหม่
+    function openAddModal() {
+      document.getElementById('modalTitle').textContent = 'บันทึกออเดอร์ใหม่';
+      document.getElementById('tradeId').value = '';
+      document.getElementById('tradeForm').reset();
+      document.getElementById('inputDateTime').value = getNowLocalInput();
+      document.getElementById('inputLot').value = '0.01';
+      setFormSide('BUY');
+      setFormStatus('OPEN');
+      document.getElementById('tradeModal').classList.remove('hidden');
+    }
+
+    // เปิด Modal แก้ไข/ปิดออเดอร์
+    window.editTrade = function(id) {
+      const t = state.trades.find(item => item.id === id);
+      if (!t) return;
+      document.getElementById('modalTitle').textContent = 'แก้ไข / ปิดออเดอร์';
+      document.getElementById('tradeId').value = t.id;
+      document.getElementById('inputDateTime').value = t.datetime || getNowLocalInput();
+      document.getElementById('inputDelay').value = t.delay ?? '';
+      document.getElementById('inputBotPrice').value = t.botPrice ?? '';
+      document.getElementById('inputActualEntry').value = t.actualEntry ?? '';
+      document.getElementById('inputSL').value = t.sl ?? '';
+      document.getElementById('inputTP').value = t.tp ?? '';
+      document.getElementById('inputLot').value = t.lot ?? '0.01';
+      document.getElementById('inputNote').value = t.note ?? '';
+      setFormSide(t.side || 'BUY');
+      setFormStatus(t.status || 'OPEN');
+      if (t.status !== 'OPEN') {
+        document.getElementById('inputPnlUsc').value = t.pnlUsc ?? '';
+        updatePnlPreview();
+      }
+      updateSlippagePreview();
+      document.getElementById('tradeModal').classList.remove('hidden');
+    };
+
+    // ลบออเดอร์
+    window.deleteTrade = function(id) {
+      openConfirm('ยืนยันการลบออเดอร์', 'ข้อมูลไม้นี้จะถูกลบออกจากประวัติถาวร', () => {
+        state.trades = state.trades.filter(t => t.id !== id);
+        saveState();
+        renderAll();
+        showToast('ลบรายการเรียบร้อยแล้ว');
+      });
+    };
+
+    // Export CSV (รองรับภาษาไทย UTF-8 BOM)
+    function exportCSV() {
+      if (state.trades.length === 0) {
+        showToast('ยังไม่มีข้อมูลสำหรับ Export', true);
+        return;
+      }
+      const headers = [
+        'DateTime', 'Side', 'Status', 'Lot_Cent', 'Bot_Close_Price', 'Actual_Entry',
+        'Slippage_Pips', 'Slippage_USD', 'Delay_Min', 'SL', 'TP', 'PnL_USC', 'PnL_USD', 'Note'
+      ];
+      const rows = state.trades
+        .slice()
+        .sort((a, b) => new Date(a.datetime) - new Date(b.datetime))
+        .map(t => {
+          const slip = calcSlippage(t.side, Number(t.botPrice), Number(t.actualEntry));
+          const pnlUsc = t.status === 'OPEN' ? '' : (Number(t.pnlUsc) || 0).toFixed(2);
+          const pnlUsd = t.status === 'OPEN' ? '' : ((Number(t.pnlUsc) || 0) / 100).toFixed(2);
+          const safeNote = `"${String(t.note || '').replace(/"/g, '""')}"`;
+          return [
+            t.datetime, t.side, t.status, t.lot, t.botPrice, t.actualEntry,
+            slip.pips.toFixed(1), slip.usd.toFixed(2), t.delay ?? '', t.sl ?? '', t.tp ?? '',
+            pnlUsc, pnlUsd, safeNote
+          ].join(',');
+        });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      downloadFile(csvContent, `XAUUSD_H1_ForwardTest_${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+      showToast('ส่งออกไฟล์ CSV เรียบร้อย');
+    }
+
+    function exportJSON() {
+      const jsonContent = JSON.stringify(state, null, 2);
+      downloadFile(jsonContent, `XAUUSD_H1_Backup_${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+      showToast('สำรองไฟล์ JSON เรียบร้อย');
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderTrades();
+    }
+
+    // ผูก Event Listeners
+    document.getElementById('btnAddTrade').addEventListener('click', openAddModal);
+    document.getElementById('btnCloseTradeModal').addEventListener('click', () => document.getElementById('tradeModal').classList.add('hidden'));
+    document.getElementById('tradeModalBackdrop').addEventListener('click', () => document.getElementById('tradeModal').classList.add('hidden'));
+
+    document.getElementById('btnSideBuy').addEventListener('click', () => setFormSide('BUY'));
+    document.getElementById('btnSideSell').addEventListener('click', () => setFormSide('SELL'));
+
+    document.querySelectorAll('.status-btn').forEach(btn => {
+      btn.addEventListener('click', () => setFormStatus(btn.dataset.status));
+    });
+
+    document.getElementById('inputBotPrice').addEventListener('input', updateSlippagePreview);
+    document.getElementById('inputActualEntry').addEventListener('input', updateSlippagePreview);
+    document.getElementById('inputPnlUsc').addEventListener('input', updatePnlPreview);
+
+    // บันทึกฟอร์ม
+    document.getElementById('tradeForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('tradeId').value || ('tr_' + Date.now());
+      const tradeObj = {
+        id,
+        datetime: document.getElementById('inputDateTime').value,
+        side: formSide,
+        botPrice: parseFloat(document.getElementById('inputBotPrice').value),
+        actualEntry: parseFloat(document.getElementById('inputActualEntry').value),
+        delay: document.getElementById('inputDelay').value,
+        sl: document.getElementById('inputSL').value,
+        tp: document.getElementById('inputTP').value,
+        lot: parseFloat(document.getElementById('inputLot').value) || 0.01,
+        status: formStatus,
+        pnlUsc: formStatus === 'OPEN' ? 0 : (parseFloat(document.getElementById('inputPnlUsc').value) || 0),
+        note: document.getElementById('inputNote').value.trim()
+      };
+
+      const existingIdx = state.trades.findIndex(t => t.id === id);
+      if (existingIdx >= 0) {
+        state.trades[existingIdx] = tradeObj;
+        showToast('อัปเดตออเดอร์เรียบร้อย');
+      } else {
+        state.trades.push(tradeObj);
+        showToast('บันทึกออเดอร์ใหม่เรียบร้อย');
+      }
+
+      saveState();
+      renderAll();
+      document.getElementById('tradeModal').classList.add('hidden');
+    });
+
+    // Filter Bar
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          if (b.dataset.filter === currentFilter) {
+            b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition shrink-0';
+          } else {
+            b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0';
+          }
+        });
+        renderTrades();
+      });
+    });
+
+    // Settings Modal
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+      document.getElementById('inputInitialUsc').value = state.initialBalanceUsc;
+      document.getElementById('initialUsdHint').textContent = `เท่ากับ $${fmtNum(state.initialBalanceUsc / 100, 2)} USD`;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+    document.getElementById('btnCloseSettingsModal').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+    document.getElementById('settingsModalBackdrop').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+
+    document.getElementById('btnSaveInitialUsc').addEventListener('click', () => {
+      const val = parseFloat(document.getElementById('inputInitialUsc').value);
+      if (isNaN(val) || val <= 0) {
+        showToast('กรุณากรอกทุนเริ่มต้นให้ถูกต้อง', true);
+        return;
+      }
+      state.initialBalanceUsc = val;
+      saveState();
+      renderAll();
+      document.getElementById('settingsModal').classList.add('hidden');
+      showToast('อัปเดตทุนเริ่มต้นเรียบร้อย');
+    });
+
+    document.getElementById('btnQuickExportCsv').addEventListener('click', exportCSV);
+    document.getElementById('btnExportCsv').addEventListener('click', exportCSV);
+    document.getElementById('btnExportJson').addEventListener('click', exportJSON);
+
+    // นำเข้า JSON
+    document.getElementById('inputImportJson').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.trades)) throw new Error('Invalid format');
+          state.initialBalanceUsc = Number(parsed.initialBalanceUsc) || 3000;
+          state.trades = parsed.trades;
+          saveState();
+          renderAll();
+          document.getElementById('settingsModal').classList.add('hidden');
+          showToast(`นำเข้าข้อมูลสำเร็จ (${state.trades.length} ไม้)`);
+        } catch (err) {
+          showToast('ไฟล์ JSON ไม่ถูกต้อง', true);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // ล้างข้อมูลทั้งหมด
+    document.getElementById('btnClearAll').addEventListener('click', () => {
+      document.getElementById('settingsModal').classList.add('hidden');
+      openConfirm('ล้างประวัติทั้งหมด?', 'ข้อมูลการเทรดทั้งหมดจะถูกลบ (แนะนำให้สำรอง JSON ก่อน)', () => {
+        state.trades = [];
+        saveState();
+        renderAll();
+        showToast('ล้างข้อมูลทั้งหมดแล้ว');
+      });
+    });
+
+    // Confirm Modal Actions
+    document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+    document.getElementById('confirmBackdrop').addEventListener('click', closeConfirm);
+    document.getElementById('btnConfirmOk').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirm();
+    });
+
+    // เริ่มต้นทำงาน
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
