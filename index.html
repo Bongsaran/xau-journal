@@ -42,6 +42,10 @@
     input[type="datetime-local"]::-webkit-calendar-picker-indicator {
       filter: invert(0.8);
     }
+    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเมื่อแตะช่องกรอกข้อมูล (ต้อง >= 16px) */
+    input, select, textarea {
+      font-size: 16px !important;
+    }
   </style>
 </head>
 <body class="min-h-screen pb-24 selection:bg-amber-500/30 selection:text-amber-200">
@@ -64,7 +68,7 @@
         id="btnOpenSettings"
         type="button"
         aria-label="ตั้งค่าและสำรองข้อมูล"
-        class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-amber-400 hover:border-slate-700 active:scale-95 transition"
+        class="min-w-[44px] min-h-[44px] p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-amber-400 hover:border-slate-700 active:scale-95 transition flex items-center justify-center"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -114,56 +118,139 @@
         </div>
       </div>
 
-      <!-- การ์ดสถิติความเสี่ยง & คุณภาพการเข้าออเดอร์ -->
+      <!-- การ์ดกราฟ Equity Curve (Inline SVG) -->
+      <div class="rounded-2xl bg-slate-900/85 border border-slate-800/85 p-3.5 shadow-lg">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-1.5">
+            <h2 class="text-xs font-bold text-slate-200 tracking-tight">Equity Curve</h2>
+            <span class="text-[10px] text-slate-500">(ไม้ที่ปิดแล้ว)</span>
+          </div>
+          <span class="text-[10px] text-slate-500">แตะ/ลากเพื่อดูจุด</span>
+        </div>
+
+        <!-- แถบแสดงค่าจุดที่เลือกบนกราฟ (Trade #, PnL, Balance) -->
+        <div id="eqInspector" class="rounded-xl bg-slate-950/85 border border-slate-800/80 px-3 py-2 mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span id="eqInfoTrade" class="font-bold text-amber-400">Trade #0</span>
+            <span id="eqInfoMeta" class="text-[10px] text-slate-400">(ทุนตั้งต้น)</span>
+          </div>
+          <div class="flex items-center gap-3 font-mono text-[11px]">
+            <div>
+              <span class="text-slate-500">PnL:</span>
+              <span id="eqInfoPnl" class="font-bold text-slate-300">0.00 USC</span>
+            </div>
+            <div>
+              <span class="text-slate-500">Bal:</span>
+              <span id="eqInfoBalance" class="font-bold text-slate-100">3,000.00 USC</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- พื้นที่กราฟ SVG -->
+        <div class="relative">
+          <svg
+            id="equitySvg"
+            viewBox="0 0 360 152"
+            class="w-full h-40 select-none touch-pan-y cursor-crosshair overflow-visible"
+            role="img"
+            aria-label="กราฟเส้นยอดเงินพอร์ต Equity Curve"
+          ></svg>
+        </div>
+      </div>
+
+      <!-- การ์ดสถิติความเสี่ยง & คุณภาพการเข้าออเดอร์ (2x2) -->
       <div class="grid grid-cols-2 gap-2.5">
-        <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] text-slate-400">Profit Factor</span>
-            <span class="text-[10px] text-slate-500">Max DD</span>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3 min-w-0">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] text-slate-400 truncate">Profit Factor</span>
+            <span class="text-[10px] text-slate-500 shrink-0">Max DD</span>
           </div>
-          <div class="flex items-baseline justify-between mt-1">
-            <span id="statPF" class="text-lg font-bold text-slate-100">0.00</span>
-            <span id="statMaxDD" class="text-sm font-semibold text-rose-400">0.00%</span>
+          <div class="flex items-baseline justify-between gap-1.5 mt-1">
+            <span id="statPF" class="text-lg font-bold text-slate-400 truncate">—</span>
+            <span id="statMaxDD" class="text-sm font-semibold text-rose-400 shrink-0">0.00%</span>
           </div>
+          <p class="text-[10px] text-slate-500 mt-0.5 truncate">Peak-to-Trough จากทุนตั้งต้น</p>
         </div>
 
         <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3">
           <div class="flex items-center justify-between">
             <span class="text-[11px] text-slate-400">Avg Slippage</span>
-            <span class="text-[10px] text-slate-500">Delay เฉลี่ย</span>
+            <span id="statSlipAlertBadge" class="hidden px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">ALERT</span>
+          </div>
+          <div class="flex items-baseline gap-1 mt-1">
+            <span id="statAvgSlipPips" class="text-lg font-bold text-slate-100">0.0</span>
+            <span class="text-[10px] text-slate-400">pips</span>
+          </div>
+          <p id="statAvgSlipUsd" class="text-[10px] text-slate-500 mt-0.5">+$0.00 / ไม้</p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">Avg Spread</span>
+            <span class="text-[10px] text-slate-500">หน้างาน</span>
+          </div>
+          <div class="flex items-baseline gap-1 mt-1">
+            <span id="statAvgSpreadPips" class="text-lg font-bold text-slate-400">—</span>
+            <span id="statAvgSpreadUnit" class="text-[10px] text-slate-400 hidden">pips</span>
+          </div>
+          <p id="statSpreadCount" class="text-[10px] text-slate-500 mt-0.5">ยังไม่ระบุ (0 ไม้)</p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800/80 p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">Delay เฉลี่ย</span>
+            <span class="text-[10px] text-slate-500">เวลากด</span>
           </div>
           <div class="flex items-baseline justify-between mt-1">
-            <div>
-              <span id="statAvgSlipPips" class="text-base font-bold text-slate-100">0.0</span>
-              <span class="text-[10px] text-slate-400">pips</span>
-            </div>
-            <span id="statAvgDelay" class="text-xs font-semibold text-sky-400">0.0 น.</span>
+            <span id="statAvgDelay" class="text-lg font-bold text-sky-400">0.0 น.</span>
           </div>
-          <p id="statAvgSlipUsd" class="text-[10px] text-slate-500 mt-0.5">$0.00 / ไม้</p>
+          <p id="statDelayCount" class="text-[10px] text-slate-500 mt-0.5">หลังสัญญาณแท่ง H1</p>
         </div>
       </div>
     </section>
 
     <!-- 2. แถบกรองรายการ (Filter Pills) -->
     <section class="mb-3">
-      <div class="flex items-center justify-between mb-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h2 class="text-sm font-semibold text-slate-200">ประวัติการเทรด (<span id="tradeCountLabel">0</span>)</h2>
-        <button
-          id="btnQuickExportCsv"
-          type="button"
-          class="text-xs text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1 py-1 px-2 rounded-lg hover:bg-amber-500/10 transition"
-        >
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          Export CSV
-        </button>
+        <div class="flex items-center gap-1.5">
+          <label
+            id="btnQuickImportJson"
+            for="inputImportJson"
+            role="button"
+            tabindex="0"
+            class="min-h-[44px] text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1 py-2 px-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-sky-500/40 active:scale-95 cursor-pointer transition"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Import JSON
+          </label>
+          <button
+            id="btnQuickExportJson"
+            type="button"
+            class="min-h-[44px] text-xs text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1 py-2 px-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 active:scale-95 transition"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export JSON
+          </button>
+          <button
+            id="btnQuickExportCsv"
+            type="button"
+            aria-label="Export CSV"
+            class="min-w-[44px] min-h-[44px] text-xs text-slate-300 hover:text-amber-300 font-medium flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 active:scale-95 transition"
+          >
+            CSV
+          </button>
+        </div>
       </div>
       <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="filterBar">
-        <button data-filter="ALL" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition shrink-0">ทั้งหมด</button>
-        <button data-filter="OPEN" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">OPEN</button>
-        <button data-filter="BUY" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">BUY (Long)</button>
-        <button data-filter="SELL" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">SELL (Short)</button>
+        <button data-filter="ALL" class="filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition shrink-0">ทั้งหมด</button>
+        <button data-filter="OPEN" class="filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">OPEN</button>
+        <button data-filter="BUY" class="filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">BUY (Long)</button>
+        <button data-filter="SELL" class="filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">SELL (Short)</button>
       </div>
     </section>
 
@@ -197,7 +284,7 @@
       <div class="w-full max-h-[92vh] overflow-y-auto bg-slate-900 border-t sm:border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
         <div class="flex items-center justify-between mb-4">
           <h3 id="modalTitle" class="text-base font-bold text-white">บันทึกออเดอร์ใหม่</h3>
-          <button id="btnCloseTradeModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <button id="btnCloseTradeModal" type="button" aria-label="ปิดหน้าต่าง" class="min-w-[44px] min-h-[44px] p-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -209,10 +296,10 @@
 
           <!-- ปุ่มสลับ BUY / SELL -->
           <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" id="btnSideBuy" class="py-3 rounded-xl font-bold text-sm border transition">
+            <button type="button" id="btnSideBuy" class="min-h-[44px] py-3 rounded-xl font-bold text-sm border transition">
               🟢 BUY (Long)
             </button>
-            <button type="button" id="btnSideSell" class="py-3 rounded-xl font-bold text-sm border transition">
+            <button type="button" id="btnSideSell" class="min-h-[44px] py-3 rounded-xl font-bold text-sm border transition">
               🔴 SELL (Short)
             </button>
           </div>
@@ -247,6 +334,23 @@
             <span id="slippagePreviewText" class="text-xs font-bold text-slate-300">กรอกราคาเพื่อคำนวณ</span>
           </div>
 
+          <!-- ช่องกรอก Spread แบบไม่บังคับ (แยกจาก Slippage อัตโนมัติ) -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="inputSpread" class="text-[11px] text-slate-400">Spread หน้างาน (หน่วย pips)</label>
+              <span class="text-[10px] text-slate-500">ไม่บังคับ • ปล่อยว่างได้</span>
+            </div>
+            <input
+              id="inputSpread"
+              type="number"
+              step="any"
+              min="0"
+              inputmode="decimal"
+              placeholder="เช่น 1.8 (เว้นว่างได้)"
+              class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-base text-white focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
           <!-- SL / TP / Lot -->
           <div class="grid grid-cols-3 gap-2.5">
             <div>
@@ -267,20 +371,30 @@
           <div>
             <label class="block text-[11px] text-slate-400 mb-1.5">สถานะออเดอร์</label>
             <div class="grid grid-cols-4 gap-1.5" id="statusGroup">
-              <button type="button" data-status="OPEN" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">OPEN</button>
-              <button type="button" data-status="TP" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">TP</button>
-              <button type="button" data-status="SL" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">SL</button>
-              <button type="button" data-status="MANUAL" class="status-btn py-2 rounded-xl text-xs font-semibold border transition">MANUAL</button>
+              <button type="button" data-status="OPEN" class="status-btn min-h-[44px] py-2 rounded-xl text-xs font-semibold border transition">OPEN</button>
+              <button type="button" data-status="TP" class="status-btn min-h-[44px] py-2 rounded-xl text-xs font-semibold border transition">TP</button>
+              <button type="button" data-status="SL" class="status-btn min-h-[44px] py-2 rounded-xl text-xs font-semibold border transition">SL</button>
+              <button type="button" data-status="MANUAL" class="status-btn min-h-[44px] py-2 rounded-xl text-xs font-semibold border transition">MANUAL</button>
             </div>
           </div>
 
           <!-- กำไร/ขาดทุนสุทธิ (USC) -->
           <div id="pnlSection">
             <div class="flex items-center justify-between mb-1">
-              <label class="text-[11px] text-slate-400">กำไร / ขาดทุนสุทธิ (หน่วย USC)</label>
+              <label for="inputPnlUsc" class="text-[11px] text-slate-400">กำไร / ขาดทุนสุทธิ (หน่วย USC)</label>
               <span id="pnlUsdPreview" class="text-[11px] font-medium text-amber-400">≈ $0.00 USD</span>
             </div>
-            <input id="inputPnlUsc" type="number" step="0.01" placeholder="เช่น +77.50 หรือ -31.00" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            <input id="inputPnlUsc" type="number" step="0.01" inputmode="decimal" placeholder="เช่น +77.50 หรือ -31.00" class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            <div class="flex items-center justify-between gap-2 mt-1 min-h-[20px]">
+              <p id="pnlAutoHint" class="text-[10px] text-slate-500">สถานะ OPEN ยังไม่คิดกำไร/ขาดทุน</p>
+              <button
+                id="btnRecalcPnl"
+                type="button"
+                class="hidden shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 active:scale-95 transition"
+              >
+                ↻ คำนวณจากราคา
+              </button>
+            </div>
           </div>
 
           <!-- หมายเหตุ -->
@@ -307,7 +421,7 @@
       <div class="w-full bg-slate-900 border-t sm:border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-white">ตั้งค่าพอร์ต & สำรองข้อมูล</h3>
-          <button id="btnCloseSettingsModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <button id="btnCloseSettingsModal" type="button" aria-label="ปิดหน้าต่างตั้งค่า" class="min-w-[44px] min-h-[44px] p-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -318,8 +432,8 @@
         <div>
           <label class="block text-xs text-slate-400 mb-1">ทุนเริ่มต้นบัญชี Cent (หน่วย USC)</label>
           <div class="flex gap-2">
-            <input id="inputInitialUsc" type="number" step="100" min="100" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
-            <button id="btnSaveInitialUsc" type="button" class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs active:scale-95 transition">
+            <input id="inputInitialUsc" type="number" step="100" min="100" class="flex-1 min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
+            <button id="btnSaveInitialUsc" type="button" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs active:scale-95 transition">
               บันทึก
             </button>
           </div>
@@ -329,23 +443,22 @@
         <!-- ปุ่ม Export / Import -->
         <div class="pt-3 border-t border-slate-800 space-y-2">
           <p class="text-xs font-semibold text-slate-300">ส่งออกและสำรองข้อมูล</p>
-          <button id="btnExportCsv" type="button" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <button id="btnExportCsv" type="button" class="w-full min-h-[44px] py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition">
             Export CSV (เปิดใน Excel / Google Sheets)
           </button>
           <div class="grid grid-cols-2 gap-2">
-            <button id="btnExportJson" type="button" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
-              สำรองไฟล์ JSON
+            <button id="btnExportJson" type="button" class="min-h-[44px] py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              Export JSON (สำรอง)
             </button>
-            <label class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold text-center cursor-pointer transition">
-              นำเข้า JSON
-              <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+            <label for="inputImportJson" role="button" tabindex="0" class="min-h-[44px] py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition">
+              Import JSON (กู้คืน)
             </label>
           </div>
         </div>
 
         <!-- ล้างข้อมูลทั้งหมด -->
         <div class="pt-3 border-t border-slate-800">
-          <button id="btnClearAll" type="button" class="w-full py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition">
+          <button id="btnClearAll" type="button" class="w-full min-h-[44px] py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition">
             ล้างประวัติการเทรดทั้งหมด
           </button>
         </div>
@@ -360,11 +473,79 @@
       <h4 id="confirmTitle" class="text-sm font-bold text-white mb-1.5">ยืนยันการลบ</h4>
       <p id="confirmMessage" class="text-xs text-slate-400 mb-4">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
       <div class="grid grid-cols-2 gap-2.5">
-        <button id="btnConfirmCancel" type="button" class="py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">ยกเลิก</button>
-        <button id="btnConfirmOk" type="button" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">ยืนยัน</button>
+        <button id="btnConfirmCancel" type="button" class="min-h-[44px] py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">ยกเลิก</button>
+        <button id="btnConfirmOk" type="button" class="min-h-[44px] py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">ยืนยัน</button>
       </div>
     </div>
   </div>
+
+  <!-- Modal: นำเข้า JSON (เลือกโหมด Merge หรือ Replace) -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="importModalBackdrop"></div>
+    <div class="relative z-10 w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <h4 class="text-sm font-bold text-white">กู้คืนข้อมูลสำรอง (Import JSON)</h4>
+          <p id="importFileName" class="text-[11px] text-slate-400 mt-0.5 truncate max-w-[240px]"></p>
+        </div>
+        <button id="btnCloseImportModal" type="button" aria-label="ปิด" class="min-w-[44px] min-h-[44px] -mr-2 -mt-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3.5 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">จำนวนไม้ในไฟล์ที่จะนำเข้า</span>
+          <span id="importTotalCount" class="text-sm font-bold text-amber-400">0 ไม้</span>
+        </div>
+        <div class="flex items-center justify-between text-[11px] pt-2 border-t border-slate-800/80">
+          <span class="text-slate-400">ไม้ใหม่ (ID ไม่ซ้ำเดิม)</span>
+          <span id="importNewCount" class="font-semibold text-emerald-400">0 ไม้</span>
+        </div>
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">ไม้ซ้ำกับในเครื่อง</span>
+          <span id="importDupCount" class="font-semibold text-slate-400">0 ไม้</span>
+        </div>
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">ทุนตั้งต้นในไฟล์ (เมื่อ Replace)</span>
+          <span id="importInitBal" class="font-semibold text-slate-300">3,000.00 USC</span>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <button
+          id="btnImportMerge"
+          type="button"
+          class="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold text-left flex items-center justify-between active:scale-[0.99] transition"
+        >
+          <span>Merge (เพิ่มเฉพาะ ID ที่ยังไม่ซ้ำ)</span>
+          <span id="btnImportMergeBadge" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px]">+0 ไม้</span>
+        </button>
+
+        <button
+          id="btnImportReplace"
+          type="button"
+          class="w-full min-h-[48px] px-4 py-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold text-left flex items-center justify-between active:scale-[0.99] transition"
+        >
+          <span>Replace (แทนที่ข้อมูลทั้งหมด)</span>
+          <span id="btnImportReplaceBadge" class="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 text-[11px]">0 ไม้</span>
+        </button>
+
+        <button
+          id="btnImportCancel"
+          type="button"
+          class="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
+        >
+          ยกเลิก
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input ไฟล์สำหรับ Import JSON (วางนอก Modal ที่เป็น hidden เพื่อให้รองรับ iOS Safari / Home Screen WebApp 100%) -->
+  <input id="inputImportJson" type="file" accept=".json,application/json" class="sr-only" />
 
   <!-- Toast แจ้งเตือน (แทน alert()) -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white shadow-xl transition-all"></div>
@@ -385,7 +566,17 @@
     let currentFilter = 'ALL';
     let formSide = 'BUY';
     let formStatus = 'OPEN';
+    let pnlManualOverride = false;
     let confirmCallback = null;
+    let pendingImportPayload = null;
+
+    // สถานะกราฟ Equity Curve สำหรับการแตะ/ลากดูข้อมูลแต่ละจุด
+    let equityChartState = {
+      points: [],
+      coords: [],
+      initBal: 3000,
+      activeIdx: 0
+    };
 
     // โหลดข้อมูลจาก localStorage
     function loadState() {
@@ -447,12 +638,53 @@
       return { usd, pips };
     }
 
-    // ฟอร์แมตตัวเลข
+    // ฟอร์แมตตัวเลข (ป้องกัน NaN / Infinity)
     function fmtNum(num, digits = 2) {
-      return Number(num || 0).toLocaleString('en-US', {
+      const n = Number(num);
+      const safe = Number.isFinite(n) ? n : 0;
+      return safe.toLocaleString('en-US', {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits
       });
+    }
+
+    // แปลงค่า Spread แบบไม่บังคับ (คืนค่าตัวเลข >= 0 หรือ null หากไม่ได้ระบุ/เป็นข้อมูลไม้เก่า)
+    function parseOptionalSpread(val) {
+      if (val === undefined || val === null) return null;
+      if (typeof val === 'boolean' || typeof val === 'object') return null;
+      const str = String(val).trim();
+      if (str === '') return null;
+      const num = Number(str);
+      if (!Number.isFinite(num) || num < 0) return null;
+      return num;
+    }
+
+    // แปลงค่าตัวเลขไม่ติดลบแบบไม่บังคับ (ใช้กับ Delay / SL / TP)
+    function parseOptionalNonNeg(val) {
+      if (val === undefined || val === null) return null;
+      if (typeof val === 'boolean' || typeof val === 'object') return null;
+      const str = String(val).trim();
+      if (str === '') return null;
+      const num = Number(str);
+      if (!Number.isFinite(num) || num < 0) return null;
+      return num;
+    }
+
+    // เรียงลำดับไม้ตามเวลาจริงอย่างเสถียร (ใช้ลำดับเดิมเป็น tie-breaker กรณีเวลาเท่ากัน)
+    function sortTradesChronologically(trades) {
+      return (Array.isArray(trades) ? trades : [])
+        .map((trade, idx) => ({ trade, idx }))
+        .sort((a, b) => {
+          const tA = Date.parse(a.trade?.datetime || '');
+          const tB = Date.parse(b.trade?.datetime || '');
+          const okA = !Number.isNaN(tA);
+          const okB = !Number.isNaN(tB);
+          if (okA && okB && tA !== tB) return tA - tB;
+          if (okA && !okB) return -1;
+          if (!okA && okB) return 1;
+          return a.idx - b.idx;
+        })
+        .map(entry => entry.trade);
     }
 
     // ฟอร์แมตวันเวลาปัจจุบันสำหรับ input datetime-local
@@ -463,11 +695,16 @@
       return local.toISOString().slice(0, 16);
     }
 
-    // อัปเดต Dashboard ทั้งหมด
-    function renderDashboard() {
-      const closedTrades = state.trades
-        .filter(t => t.status !== 'OPEN')
-        .sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+    /**
+     * คำนวณสถิติพอร์ต, Max Drawdown (Peak-to-Trough จากจุด 0 = Initial Balance),
+     * Profit Factor (รองรับกรณีไม่มีไม้แพ้หรือยังไม่มีข้อมูล), Avg Spread และจุดกราฟ Equity Curve
+     */
+    function calculatePortfolioStats(trades = state.trades, initialBalanceUsc = state.initialBalanceUsc) {
+      const initBal = (Number.isFinite(Number(initialBalanceUsc)) && Number(initialBalanceUsc) > 0)
+        ? Number(initialBalanceUsc)
+        : 3000;
+      const safeTrades = Array.isArray(trades) ? trades.filter(Boolean) : [];
+      const closedTrades = sortTradesChronologically(safeTrades.filter(t => t.status !== 'OPEN'));
 
       let netUsc = 0;
       let grossProfit = 0;
@@ -477,20 +714,37 @@
       let longTotal = 0, longWins = 0;
       let shortTotal = 0, shortWins = 0;
 
-      // คำนวณ Equity Curve & Max Drawdown (%)
-      let equity = state.initialBalanceUsc;
-      let peak = state.initialBalanceUsc;
+      // เริ่มต้นจุดที่ 0 = Initial Balance สำหรับทั้ง Equity Curve และ Peak-to-Trough Max DD
+      let equity = initBal;
+      let peak = initBal;
       let maxDDPct = 0;
 
-      closedTrades.forEach(t => {
-        const pnl = Number(t.pnlUsc) || 0;
+      const equityPoints = [
+        {
+          tradeNum: 0,
+          id: null,
+          datetime: null,
+          side: null,
+          status: 'INIT',
+          pnlUsc: 0,
+          balanceUsc: initBal,
+          drawdownPct: 0
+        }
+      ];
+
+      closedTrades.forEach((t, idx) => {
+        const rawPnl = Number(t.pnlUsc);
+        const pnl = Number.isFinite(rawPnl) ? rawPnl : 0;
         netUsc += pnl;
         equity += pnl;
 
-        if (equity > peak) peak = equity;
-        if (peak > 0) {
-          const dd = ((peak - equity) / peak) * 100;
-          if (dd > maxDDPct) maxDDPct = dd;
+        if (equity > peak) {
+          peak = equity;
+        }
+        let ddPct = 0;
+        if (peak > 0 && peak > equity) {
+          ddPct = ((peak - equity) / peak) * 100;
+          if (ddPct > maxDDPct) maxDDPct = ddPct;
         }
 
         if (pnl >= 0) {
@@ -503,68 +757,411 @@
         if (t.side === 'BUY') {
           longTotal++;
           if (pnl >= 0) longWins++;
-        } else {
+        } else if (t.side === 'SELL') {
           shortTotal++;
           if (pnl >= 0) shortWins++;
         }
+
+        equityPoints.push({
+          tradeNum: idx + 1,
+          id: t.id || null,
+          datetime: t.datetime || '',
+          side: t.side || '',
+          status: t.status || '',
+          pnlUsc: pnl,
+          balanceUsc: equity,
+          drawdownPct: ddPct
+        });
       });
 
-      const currentBalanceUsc = state.initialBalanceUsc + netUsc;
-      const netPct = state.initialBalanceUsc > 0 ? (netUsc / state.initialBalanceUsc) * 100 : 0;
+      const currentBalanceUsc = initBal + netUsc;
+      const netPct = initBal > 0 ? (netUsc / initBal) * 100 : 0;
       const winRate = closedTrades.length > 0 ? (wins / closedTrades.length) * 100 : 0;
       const longWr = longTotal > 0 ? (longWins / longTotal) * 100 : 0;
       const shortWr = shortTotal > 0 ? (shortWins / shortTotal) * 100 : 0;
-      const pf = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 99.99 : 0);
 
-      // ค่าเฉลี่ย Slippage & Delay จากทุกไม้ที่บันทึก
+      // Profit Factor: ป้องกัน NaN และข้อความ Infinity ยาวจนเลย์เอาต์พัง
+      let pfValue = null;
+      let pfDisplay = '—';
+      let pfTone = 'neutral';
+      if (closedTrades.length === 0 || (grossProfit === 0 && grossLoss === 0)) {
+        pfValue = null;
+        pfDisplay = '—';
+        pfTone = 'neutral';
+      } else if (grossLoss === 0 && grossProfit > 0) {
+        pfValue = Infinity;
+        pfDisplay = '∞';
+        pfTone = 'positive';
+      } else {
+        pfValue = grossProfit / grossLoss;
+        pfDisplay = pfValue > 999.99 ? '>999' : fmtNum(pfValue, 2);
+        pfTone = pfValue >= 1.2 ? 'positive' : (pfValue < 1 ? 'negative' : 'neutral');
+      }
+
+      // คำนวณคุณภาพการเข้าออเดอร์ (Slippage, Delay, และ Optional Spread)
       let totalSlipUsd = 0;
+      let slipCount = 0;
       let totalDelay = 0;
       let delayCount = 0;
-      state.trades.forEach(t => {
-        const s = calcSlippage(t.side, Number(t.botPrice), Number(t.actualEntry));
-        totalSlipUsd += s.usd;
-        if (t.delay !== '' && t.delay !== null && !isNaN(Number(t.delay))) {
-          totalDelay += Number(t.delay);
+      let totalSpreadPips = 0;
+      let spreadCount = 0;
+
+      safeTrades.forEach(t => {
+        const bot = Number(t.botPrice);
+        const actual = Number(t.actualEntry);
+        if (Number.isFinite(bot) && Number.isFinite(actual)) {
+          const s = calcSlippage(t.side, bot, actual);
+          totalSlipUsd += s.usd;
+          slipCount++;
+        }
+
+        const d = parseOptionalNonNeg(t.delay);
+        if (d !== null) {
+          totalDelay += d;
           delayCount++;
+        }
+
+        const sp = parseOptionalSpread(t.spread);
+        if (sp !== null) {
+          totalSpreadPips += sp;
+          spreadCount++;
         }
       });
 
-      const avgSlipUsd = state.trades.length > 0 ? totalSlipUsd / state.trades.length : 0;
+      const avgSlipUsd = slipCount > 0 ? totalSlipUsd / slipCount : 0;
       const avgSlipPips = avgSlipUsd / 0.10;
       const avgDelay = delayCount > 0 ? totalDelay / delayCount : 0;
+      const avgSpreadPips = spreadCount > 0 ? totalSpreadPips / spreadCount : null;
 
-      // อัปเดต DOM
-      document.getElementById('statBalanceUsc').textContent = fmtNum(currentBalanceUsc, 2);
-      document.getElementById('statBalanceUsd').textContent = `≈ $${fmtNum(currentBalanceUsc / 100, 2)} USD`;
+      return {
+        initBal,
+        closedCount: closedTrades.length,
+        totalCount: safeTrades.length,
+        currentBalanceUsc,
+        netUsc,
+        netPct,
+        winRate,
+        longTotal,
+        longWins,
+        longWr,
+        shortTotal,
+        shortWins,
+        shortWr,
+        grossProfit,
+        grossLoss,
+        pfValue,
+        pfDisplay,
+        pfTone,
+        maxDDPct,
+        avgSlipUsd,
+        avgSlipPips,
+        slipCount,
+        avgDelay,
+        delayCount,
+        avgSpreadPips,
+        spreadCount,
+        equityPoints
+      };
+    }
+
+    // อัปเดตจุดที่กำลังชี้/แตะบนกราฟ Equity Curve แบบไม่ต้องสร้าง DOM ของ SVG ใหม่
+    function setActiveEquityPoint(idx) {
+      const pts = equityChartState.points;
+      const coords = equityChartState.coords;
+      if (!pts.length || !coords.length) return;
+
+      const clampedIdx = Math.max(0, Math.min(pts.length - 1, idx));
+      equityChartState.activeIdx = clampedIdx;
+
+      const pt = pts[clampedIdx];
+      const coord = coords[clampedIdx];
+
+      const tradeEl = document.getElementById('eqInfoTrade');
+      const metaEl = document.getElementById('eqInfoMeta');
+      const pnlEl = document.getElementById('eqInfoPnl');
+      const balEl = document.getElementById('eqInfoBalance');
+
+      if (pt.tradeNum === 0) {
+        tradeEl.textContent = 'Trade #0';
+        metaEl.textContent = '(ทุนตั้งต้น)';
+        pnlEl.textContent = '0.00 USC';
+        pnlEl.className = 'font-bold text-slate-300';
+      } else {
+        tradeEl.textContent = `Trade #${pt.tradeNum}`;
+        const shortDate = pt.datetime ? pt.datetime.replace('T', ' ').slice(5) : '';
+        metaEl.textContent = [pt.side, shortDate].filter(Boolean).join(' • ');
+        pnlEl.textContent = `${pt.pnlUsc >= 0 ? '+' : ''}${fmtNum(pt.pnlUsc, 2)} USC`;
+        pnlEl.className = `font-bold ${pt.pnlUsc > 0 ? 'text-emerald-400' : pt.pnlUsc < 0 ? 'text-rose-400' : 'text-slate-300'}`;
+      }
+      balEl.textContent = `${fmtNum(pt.balanceUsc, 2)} USC`;
+
+      const crosshair = document.getElementById('eqCrosshair');
+      const activeRing = document.getElementById('eqActiveRing');
+      const activeDot = document.getElementById('eqActiveDot');
+      if (crosshair) {
+        crosshair.setAttribute('x1', coord.x.toFixed(2));
+        crosshair.setAttribute('x2', coord.x.toFixed(2));
+      }
+      if (activeRing) {
+        activeRing.setAttribute('cx', coord.x.toFixed(2));
+        activeRing.setAttribute('cy', coord.y.toFixed(2));
+      }
+      if (activeDot) {
+        activeDot.setAttribute('cx', coord.x.toFixed(2));
+        activeDot.setAttribute('cy', coord.y.toFixed(2));
+      }
+    }
+
+    // วาดกราฟ Equity Curve ด้วย Inline SVG
+    function renderEquityCurve(equityPoints, initBal) {
+      const svg = document.getElementById('equitySvg');
+      if (!svg) return;
+
+      const W = 360;
+      const H = 152;
+      const padLeft = 14;
+      const padRight = 14;
+      const padTop = 18;
+      const padBottom = 22;
+      const plotW = W - padLeft - padRight;
+      const plotH = H - padTop - padBottom;
+      const floorY = H - padBottom;
+
+      const balances = equityPoints.map(p => p.balanceUsc);
+      const minBal = Math.min(...balances);
+      const maxBal = Math.max(...balances);
+      const rawSpan = maxBal - minBal;
+      const yPad = rawSpan === 0 ? Math.max(Math.abs(initBal) * 0.02, 10) : rawSpan * 0.15;
+      const yMin = minBal - yPad;
+      const yMax = maxBal + yPad;
+      const ySpan = yMax - yMin;
+
+      const toX = (i) => {
+        if (equityPoints.length <= 1) return padLeft;
+        return padLeft + (i / (equityPoints.length - 1)) * plotW;
+      };
+      const toY = (val) => padTop + ((yMax - val) / ySpan) * plotH;
+
+      const coords = equityPoints.map((p, i) => ({
+        x: toX(i),
+        y: toY(p.balanceUsc)
+      }));
+
+      equityChartState.points = equityPoints;
+      equityChartState.coords = coords;
+      equityChartState.initBal = initBal;
+
+      const baselineY = toY(initBal);
+      const lastBal = equityPoints[equityPoints.length - 1].balanceUsc;
+      const isUp = lastBal >= initBal;
+      const lineColor = isUp ? '#34d399' : '#fb7185';
+      const gradId = 'eqAreaGrad';
+
+      let areaPath = '';
+      let linePath = '';
+      if (coords.length >= 2) {
+        const lineSegments = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(2)} ${c.y.toFixed(2)}`).join(' ');
+        linePath = `<path d="${lineSegments}" fill="none" stroke="${lineColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`;
+        const first = coords[0];
+        const last = coords[coords.length - 1];
+        areaPath = `<path d="${lineSegments} L ${last.x.toFixed(2)} ${floorY.toFixed(2)} L ${first.x.toFixed(2)} ${floorY.toFixed(2)} Z" fill="url(#${gradId})" />`;
+      }
+
+      // แสดงจุดย่อยบนเส้นเมื่อจำนวนไม้ไม่แน่นเกินไป เพื่อความคมชัดบนหน้าจอมือถือ
+      const showAllDots = coords.length <= 36;
+      const dotRadius = coords.length <= 15 ? 3 : 2.2;
+      const staticDots = coords.map((c, i) => {
+        if (!showAllDots && i !== 0 && i !== coords.length - 1) return '';
+        const ptColor = i === 0 ? '#94a3b8' : lineColor;
+        return `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="${dotRadius}" fill="${ptColor}" stroke="#0f172a" stroke-width="1.2" pointer-events="none" />`;
+      }).join('');
+
+      // พื้นที่รับสัมผัสสำหรับแต่ละจุด (รองรับทั้งการคลิกตรงจุดและการลากนิ้ว)
+      const hitCircles = coords.map((c, i) => (
+        `<circle class="eq-hit-point" data-point-idx="${i}" cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="14" fill="transparent" />`
+      )).join('');
+
+      const emptyHint = coords.length === 1
+        ? `<text x="${(W / 2).toFixed(0)}" y="${(baselineY - 14).toFixed(1)}" text-anchor="middle" fill="#64748b" font-size="10">ยังไม่มีไม้ที่ปิดแล้ว (จุด #0 = ทุนตั้งต้น)</text>`
+        : '';
+
+      const baselineLabelY = baselineY > padTop + 14 ? (baselineY - 5) : (baselineY + 11);
+      const xEndLabel = coords.length > 1 ? `#${coords.length - 1}` : '#0';
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="${gradId}" gradientUnits="userSpaceOnUse" x1="0" y1="${padTop}" x2="0" y2="${floorY}">
+            <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+
+        <!-- เส้นประ Baseline ทุนตั้งต้น -->
+        <line
+          id="eqBaseline"
+          x1="${padLeft}"
+          y1="${baselineY.toFixed(2)}"
+          x2="${W - padRight}"
+          y2="${baselineY.toFixed(2)}"
+          stroke="#64748b"
+          stroke-width="1.1"
+          stroke-dasharray="4 4"
+          opacity="0.85"
+        />
+        <text x="${padLeft + 2}" y="${baselineLabelY.toFixed(1)}" fill="#64748b" font-size="9" font-family="Inter, sans-serif">
+          Baseline ${fmtNum(initBal, 0)}
+        </text>
+
+        ${rawSpan > 0 ? `
+          <text x="${W - padRight}" y="11" text-anchor="end" fill="#64748b" font-size="9" font-family="Inter, sans-serif">Max ${fmtNum(maxBal, 0)}</text>
+          <text x="${W - padRight}" y="${H - 6}" text-anchor="end" fill="#64748b" font-size="9" font-family="Inter, sans-serif">Min ${fmtNum(minBal, 0)}</text>
+        ` : ''}
+
+        <text x="${padLeft}" y="${H - 6}" fill="#64748b" font-size="9" font-family="Inter, sans-serif">#0</text>
+        ${coords.length > 1 ? `<text x="${rawSpan > 0 ? (W / 2) : (W - padRight)}" y="${H - 6}" text-anchor="${rawSpan > 0 ? 'middle' : 'end'}" fill="#64748b" font-size="9" font-family="Inter, sans-serif">ล่าสุด ${xEndLabel}</text>` : ''}
+
+        ${areaPath}
+        ${linePath}
+        ${emptyHint}
+
+        <!-- เส้นแนวตั้งชี้จุดที่เลือก -->
+        <line
+          id="eqCrosshair"
+          x1="${coords[coords.length - 1].x.toFixed(2)}"
+          y1="${padTop - 4}"
+          x2="${coords[coords.length - 1].x.toFixed(2)}"
+          y2="${H - padBottom + 2}"
+          stroke="#f59e0b"
+          stroke-width="1"
+          stroke-dasharray="2 2"
+          opacity="0.7"
+          pointer-events="none"
+        />
+
+        ${staticDots}
+
+        <!-- จุดไฮไลต์ตำแหน่งที่กำลังดู -->
+        <circle id="eqActiveRing" cx="${coords[coords.length - 1].x.toFixed(2)}" cy="${coords[coords.length - 1].y.toFixed(2)}" r="7.5" fill="#f59e0b" fill-opacity="0.22" pointer-events="none" />
+        <circle id="eqActiveDot" cx="${coords[coords.length - 1].x.toFixed(2)}" cy="${coords[coords.length - 1].y.toFixed(2)}" r="4" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" pointer-events="none" />
+
+        ${hitCircles}
+      `;
+
+      // ค่าเริ่มต้นให้ชี้ที่ไม้ล่าสุด (หรือจุด #0 หากยังไม่มีไม้ที่ปิด)
+      setActiveEquityPoint(equityPoints.length - 1);
+    }
+
+    // คำนวณหาจุดบนกราฟที่ใกล้ตำแหน่งนิ้ว/เมาส์มากที่สุด
+    function handleEquityChartPointer(event) {
+      const svg = document.getElementById('equitySvg');
+      const coords = equityChartState.coords;
+      if (!svg || !coords.length) return;
+
+      let clientX = null;
+      if (event.touches && event.touches.length > 0) {
+        clientX = event.touches[0].clientX;
+      } else if (event.changedTouches && event.changedTouches.length > 0) {
+        clientX = event.changedTouches[0].clientX;
+      } else if (typeof event.clientX === 'number') {
+        clientX = event.clientX;
+      }
+
+      const rect = svg.getBoundingClientRect();
+      const targetIdxAttr = event.target?.closest?.('[data-point-idx]')?.getAttribute('data-point-idx');
+
+      // รองรับกรณีคลิกผ่าน DOM โดยตรงหรือสภาพแวดล้อมที่ไม่มีขนาดหน้าจอ
+      if ((rect.width <= 0 || clientX === null) && targetIdxAttr !== null && targetIdxAttr !== undefined) {
+        setActiveEquityPoint(Number(targetIdxAttr));
+        return;
+      }
+
+      if (rect.width <= 0 || clientX === null) return;
+
+      const svgX = ((clientX - rect.left) / rect.width) * 360;
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < coords.length; i++) {
+        const dist = Math.abs(coords[i].x - svgX);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestIdx = i;
+        }
+      }
+      setActiveEquityPoint(nearestIdx);
+    }
+
+    // อัปเดต Dashboard ทั้งหมด
+    function renderDashboard() {
+      const stats = calculatePortfolioStats(state.trades, state.initialBalanceUsc);
+
+      // อัปเดตยอดพอร์ตหลัก & Win Rate
+      document.getElementById('statBalanceUsc').textContent = fmtNum(stats.currentBalanceUsc, 2);
+      document.getElementById('statBalanceUsd').textContent = `≈ $${fmtNum(stats.currentBalanceUsc / 100, 2)} USD`;
 
       const pctEl = document.getElementById('statNetPctBadge');
-      pctEl.textContent = `${netPct >= 0 ? '+' : ''}${fmtNum(netPct, 2)}%`;
+      pctEl.textContent = `${stats.netPct >= 0 ? '+' : ''}${fmtNum(stats.netPct, 2)}%`;
       pctEl.className = `inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold ${
-        netPct > 0 ? 'bg-emerald-500/15 text-emerald-400' :
-        netPct < 0 ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-800 text-slate-300'
+        stats.netPct > 0 ? 'bg-emerald-500/15 text-emerald-400' :
+        stats.netPct < 0 ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-800 text-slate-300'
       }`;
 
-      document.getElementById('statNetUsc').textContent = `สุทธิ ${netUsc >= 0 ? '+' : ''}${fmtNum(netUsc, 2)} USC`;
-      document.getElementById('statWinRate').textContent = `${fmtNum(winRate, 1)}%`;
-      document.getElementById('statClosedCount').textContent = `${closedTrades.length} ไม้ที่ปิดแล้ว`;
+      document.getElementById('statNetUsc').textContent = `สุทธิ ${stats.netUsc >= 0 ? '+' : ''}${fmtNum(stats.netUsc, 2)} USC`;
+      document.getElementById('statWinRate').textContent = `${fmtNum(stats.winRate, 1)}%`;
+      document.getElementById('statClosedCount').textContent = `${stats.closedCount} ไม้ที่ปิดแล้ว`;
 
-      document.getElementById('statLongWr').textContent = `${fmtNum(longWr, 1)}%`;
-      document.getElementById('statLongCount').textContent = `${longWins}/${longTotal} ไม้`;
-      document.getElementById('statShortWr').textContent = `${fmtNum(shortWr, 1)}%`;
-      document.getElementById('statShortCount').textContent = `${shortWins}/${shortTotal} ไม้`;
+      document.getElementById('statLongWr').textContent = `${fmtNum(stats.longWr, 1)}%`;
+      document.getElementById('statLongCount').textContent = `${stats.longWins}/${stats.longTotal} ไม้`;
+      document.getElementById('statShortWr').textContent = `${fmtNum(stats.shortWr, 1)}%`;
+      document.getElementById('statShortCount').textContent = `${stats.shortWins}/${stats.shortTotal} ไม้`;
 
+      // อัปเดต Profit Factor & Max DD
       const pfEl = document.getElementById('statPF');
-      pfEl.textContent = pf >= 99 ? '∞' : fmtNum(pf, 2);
-      pfEl.className = `text-lg font-bold ${pf >= 1.2 ? 'text-emerald-400' : pf > 0 && pf < 1 ? 'text-rose-400' : 'text-slate-100'}`;
+      pfEl.textContent = stats.pfDisplay;
+      pfEl.className = `text-lg font-bold ${
+        stats.pfTone === 'positive' ? 'text-emerald-400' :
+        stats.pfTone === 'negative' ? 'text-rose-400' : 'text-slate-400'
+      }`;
 
-      document.getElementById('statMaxDD').textContent = `${fmtNum(maxDDPct, 2)}%`;
+      document.getElementById('statMaxDD').textContent = `${fmtNum(stats.maxDDPct, 2)}%`;
 
+      // อัปเดต Slippage (แจ้งเตือนเมื่อเฉลี่ยเสียเปรียบถึงเกณฑ์ Stress Test -8.0 pips)
       const slipEl = document.getElementById('statAvgSlipPips');
-      slipEl.textContent = `${avgSlipPips > 0 ? '+' : ''}${fmtNum(avgSlipPips, 1)}`;
-      slipEl.className = `text-base font-bold ${avgSlipPips > 0 ? 'text-emerald-400' : avgSlipPips < 0 ? 'text-rose-400' : 'text-slate-100'}`;
+      slipEl.textContent = `${stats.avgSlipPips > 0 ? '+' : ''}${fmtNum(stats.avgSlipPips, 1)}`;
+      slipEl.className = `text-lg font-bold ${stats.avgSlipPips > 0 ? 'text-emerald-400' : stats.avgSlipPips < 0 ? 'text-rose-400' : 'text-slate-100'}`;
 
-      document.getElementById('statAvgSlipUsd').textContent = `${avgSlipUsd >= 0 ? '+' : '-'}$${fmtNum(Math.abs(avgSlipUsd), 2)} / ไม้`;
-      document.getElementById('statAvgDelay').textContent = `${fmtNum(avgDelay, 1)} น.`;
+      const slipAlertBadge = document.getElementById('statSlipAlertBadge');
+      if (stats.slipCount > 0 && stats.avgSlipPips <= -8.0) {
+        slipAlertBadge.classList.remove('hidden');
+      } else {
+        slipAlertBadge.classList.add('hidden');
+      }
+
+      document.getElementById('statAvgSlipUsd').textContent = `${stats.avgSlipUsd >= 0 ? '+' : '-'}$${fmtNum(Math.abs(stats.avgSlipUsd), 2)} / ไม้`;
+
+      // อัปเดต Avg Spread (คำนวณเฉพาะไม้ที่กรอกไว้ ข้ามไม้เก่าโดยไม่ขึ้น NaN)
+      const spreadEl = document.getElementById('statAvgSpreadPips');
+      const spreadUnitEl = document.getElementById('statAvgSpreadUnit');
+      const spreadCountEl = document.getElementById('statSpreadCount');
+      if (stats.avgSpreadPips !== null) {
+        spreadEl.textContent = fmtNum(stats.avgSpreadPips, 1);
+        spreadEl.className = 'text-lg font-bold text-amber-300';
+        spreadUnitEl.classList.remove('hidden');
+        spreadCountEl.textContent = `เฉลี่ยจาก ${stats.spreadCount} ไม้`;
+      } else {
+        spreadEl.textContent = '—';
+        spreadEl.className = 'text-lg font-bold text-slate-400';
+        spreadUnitEl.classList.add('hidden');
+        spreadCountEl.textContent = 'ยังไม่ระบุ (0 ไม้)';
+      }
+
+      // อัปเดต Delay เฉลี่ย
+      document.getElementById('statAvgDelay').textContent = `${fmtNum(stats.avgDelay, 1)} น.`;
+      document.getElementById('statDelayCount').textContent = stats.delayCount > 0
+        ? `เฉลี่ยจาก ${stats.delayCount} ไม้`
+        : 'หลังสัญญาณแท่ง H1';
+
+      // วาดกราฟ Equity Curve
+      renderEquityCurve(stats.equityPoints, stats.initBal);
     }
 
     // แสดงรายการประวัติการเทรด
@@ -607,17 +1204,21 @@
         else if (t.status === 'SL') statusBadge = 'bg-rose-500/15 text-rose-400 border-rose-500/30';
         else if (t.status === 'MANUAL') statusBadge = 'bg-amber-500/15 text-amber-400 border-amber-500/30';
 
-        const pnlNum = Number(t.pnlUsc) || 0;
+        const rawPnl = Number(t.pnlUsc);
+        const pnlNum = Number.isFinite(rawPnl) ? rawPnl : 0;
         const pnlColor = pnlNum > 0 ? 'text-emerald-400' : pnlNum < 0 ? 'text-rose-400' : 'text-slate-300';
-        const dateStr = t.datetime ? t.datetime.replace('T', ' ') : '-';
+        const dateStr = t.datetime ? escapeHtml(String(t.datetime).replace('T', ' ')) : '-';
+        const delayVal = parseOptionalNonNeg(t.delay);
+        const spreadVal = parseOptionalSpread(t.spread);
+        const safeIdAttr = escapeHtml(t.id);
 
         return `
           <article class="rounded-2xl bg-slate-900/90 border border-slate-800/90 p-3.5 shadow-sm">
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold border ${sideBadge}">${t.side}</span>
-                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${statusBadge}">${t.status}</span>
-                <span class="text-[11px] text-slate-500 ml-1">${t.lot} Lot</span>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold border ${sideBadge}">${escapeHtml(t.side)}</span>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${statusBadge}">${escapeHtml(t.status)}</span>
+                <span class="text-[11px] text-slate-500 ml-1">${escapeHtml(t.lot)} Lot</span>
               </div>
               <span class="text-[11px] text-slate-400 font-mono">${dateStr}</span>
             </div>
@@ -633,11 +1234,15 @@
               </div>
               <div>
                 <p class="text-[10px] text-slate-500">SL / TP</p>
-                <p class="text-slate-300 font-mono">${t.sl ? fmtNum(t.sl, 2) : '-'} / ${t.tp ? fmtNum(t.tp, 2) : '-'}</p>
+                <p class="text-slate-300 font-mono">${t.sl !== '' && t.sl !== null && t.sl !== undefined ? fmtNum(t.sl, 2) : '-'} / ${t.tp !== '' && t.tp !== null && t.tp !== undefined ? fmtNum(t.tp, 2) : '-'}</p>
               </div>
               <div class="text-right">
-                <p class="text-[10px] text-slate-500">Delay</p>
-                <p class="text-sky-400 font-medium">${t.delay !== '' && t.delay !== null ? t.delay + ' นาที' : '-'}</p>
+                <p class="text-[10px] text-slate-500">Delay / Spread</p>
+                <p class="font-medium">
+                  <span class="text-sky-400">${delayVal !== null ? escapeHtml(t.delay) + ' น.' : '-'}</span>
+                  <span class="text-slate-600 mx-0.5">/</span>
+                  <span class="text-amber-300 font-mono">${spreadVal !== null ? fmtNum(spreadVal, 1) + 'p' : '-'}</span>
+                </p>
               </div>
             </div>
 
@@ -650,11 +1255,11 @@
                 }
               </div>
               <div class="flex items-center gap-1.5">
-                <button onclick="editTrade('${t.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">
+                <button type="button" data-action="edit" data-id="${safeIdAttr}" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">
                   ${t.status === 'OPEN' ? 'ปิดออเดอร์/แก้ไข' : 'แก้ไข'}
                 </button>
-                <button onclick="deleteTrade('${t.id}')" class="p-1.5 rounded-lg bg-slate-800/70 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition" aria-label="ลบ">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <button type="button" data-action="delete" data-id="${safeIdAttr}" class="min-w-[44px] min-h-[44px] p-2 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition" aria-label="ลบ">
+                  <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                 </button>
@@ -670,41 +1275,167 @@
       return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
     }
 
+    /**
+     * คำนวณกำไร/ขาดทุนสุทธิอัตโนมัติ (หน่วย USC) สำหรับสถานะ TP และ SL
+     * บัญชี XAUUSD Cent: Contract Size = 100 (1.00 Lot = 100 USC ต่อระยะทอง $1.00 หรือ 0.01 Lot = 1.00 USC ต่อ $1.00)
+     * ใช้ราคากดจริง (MT5) เป็นหลัก หากยังไม่กรอกจะใช้ราคา Bot เป็นค่าสำรอง
+     */
+    function calcAutoPnlForStatus(side, status, actualEntryVal, botPriceVal, slVal, tpVal, lotVal) {
+      if (status !== 'TP' && status !== 'SL') return null;
+
+      const actual = Number(actualEntryVal);
+      const bot = Number(botPriceVal);
+      const hasActual = actualEntryVal !== '' && actualEntryVal !== null && actualEntryVal !== undefined && Number.isFinite(actual) && actual > 0;
+      const hasBot = botPriceVal !== '' && botPriceVal !== null && botPriceVal !== undefined && Number.isFinite(bot) && bot > 0;
+      if (!hasActual && !hasBot) return null;
+
+      const entryPrice = hasActual ? actual : bot;
+      const entrySource = hasActual ? 'MT5' : 'Bot';
+
+      const rawExit = status === 'TP' ? tpVal : slVal;
+      const exitPrice = Number(rawExit);
+      if (rawExit === '' || rawExit === null || rawExit === undefined || !Number.isFinite(exitPrice) || exitPrice <= 0) {
+        return null;
+      }
+
+      const lot = Number(lotVal);
+      if (lotVal === '' || lotVal === null || lotVal === undefined || !Number.isFinite(lot) || lot <= 0) {
+        return null;
+      }
+
+      const priceDiff = side === 'BUY' ? (exitPrice - entryPrice) : (entryPrice - exitPrice);
+      const rawPnlUsc = priceDiff * 100 * lot;
+      const sign = rawPnlUsc < 0 ? -1 : 1;
+      const pnlUsc = (sign * Math.round((Math.abs(rawPnlUsc) + 1e-9) * 100)) / 100;
+
+      return {
+        pnlUsc,
+        entryPrice,
+        exitPrice,
+        lot,
+        entrySource
+      };
+    }
+
+    // อัปเดตข้อความช่วยอธิบายและปุ่มคำนวณ PnL อัตโนมัติใต้ช่องกรอก
+    function updatePnlHelperUI(autoResult = null) {
+      const hintEl = document.getElementById('pnlAutoHint');
+      const recalcBtn = document.getElementById('btnRecalcPnl');
+      if (!hintEl || !recalcBtn) return;
+
+      if (formStatus === 'OPEN') {
+        hintEl.textContent = 'สถานะ OPEN ยังไม่คิดกำไร/ขาดทุน';
+        hintEl.className = 'text-[10px] text-slate-500';
+        recalcBtn.classList.add('hidden');
+        return;
+      }
+
+      if (formStatus === 'MANUAL') {
+        hintEl.textContent = 'ปิดมือ (MANUAL) • กรอกกำไร/ขาดทุนสุทธิตาม MT5';
+        hintEl.className = 'text-[10px] text-slate-400';
+        recalcBtn.classList.add('hidden');
+        return;
+      }
+
+      // สถานะ TP หรือ SL
+      const canCalc = autoResult || calcAutoPnlForStatus(
+        formSide,
+        formStatus,
+        document.getElementById('inputActualEntry').value,
+        document.getElementById('inputBotPrice').value,
+        document.getElementById('inputSL').value,
+        document.getElementById('inputTP').value,
+        document.getElementById('inputLot').value
+      );
+
+      if (pnlManualOverride) {
+        hintEl.textContent = `ยอดสุทธิกำหนดเอง (เช่น รวม Swap/Commission แล้ว)`;
+        hintEl.className = 'text-[10px] text-slate-400';
+        if (canCalc) recalcBtn.classList.remove('hidden');
+        else recalcBtn.classList.add('hidden');
+      } else if (canCalc) {
+        hintEl.textContent = `คำนวณอัตโนมัติจากราคา ${canCalc.entrySource} → ${formStatus} (แก้ทับได้หากมี Swap)`;
+        hintEl.className = 'text-[10px] text-emerald-400/90';
+        recalcBtn.classList.add('hidden');
+      } else {
+        hintEl.textContent = `กรอกราคาเข้าและ ${formStatus} เพื่อคำนวณอัตโนมัติ หรือพิมพ์ยอดสุทธิเอง`;
+        hintEl.className = 'text-[10px] text-amber-400/80';
+        recalcBtn.classList.add('hidden');
+      }
+    }
+
+    // ซิงก์ค่า PnL อัตโนมัติเมื่ออยู่ในสถานะ TP / SL และผู้ใช้ไม่ได้ล็อกค่าแบบพิมพ์เอง
+    function syncAutoPnlIfApplicable(forceRecalc = false) {
+      if (formStatus !== 'TP' && formStatus !== 'SL') {
+        updatePnlHelperUI();
+        return;
+      }
+
+      if (forceRecalc) {
+        pnlManualOverride = false;
+      }
+
+      const res = calcAutoPnlForStatus(
+        formSide,
+        formStatus,
+        document.getElementById('inputActualEntry').value,
+        document.getElementById('inputBotPrice').value,
+        document.getElementById('inputSL').value,
+        document.getElementById('inputTP').value,
+        document.getElementById('inputLot').value
+      );
+
+      if (!pnlManualOverride && res !== null) {
+        document.getElementById('inputPnlUsc').value = res.pnlUsc.toFixed(2);
+        updatePnlPreview();
+      }
+      updatePnlHelperUI(res);
+    }
+
     // อัปเดต UI ปุ่ม BUY / SELL ในฟอร์ม
     function setFormSide(side) {
       formSide = side;
       const btnBuy = document.getElementById('btnSideBuy');
       const btnSell = document.getElementById('btnSideSell');
       if (side === 'BUY') {
-        btnBuy.className = 'py-3 rounded-xl font-bold text-sm border bg-emerald-500/20 border-emerald-500 text-emerald-400 transition';
-        btnSell.className = 'py-3 rounded-xl font-bold text-sm border bg-slate-950 border-slate-800 text-slate-400 transition';
+        btnBuy.className = 'min-h-[44px] py-3 rounded-xl font-bold text-sm border bg-emerald-500/20 border-emerald-500 text-emerald-400 transition';
+        btnSell.className = 'min-h-[44px] py-3 rounded-xl font-bold text-sm border bg-slate-950 border-slate-800 text-slate-400 transition';
       } else {
-        btnSell.className = 'py-3 rounded-xl font-bold text-sm border bg-rose-500/20 border-rose-500 text-rose-400 transition';
-        btnBuy.className = 'py-3 rounded-xl font-bold text-sm border bg-slate-950 border-slate-800 text-slate-400 transition';
+        btnSell.className = 'min-h-[44px] py-3 rounded-xl font-bold text-sm border bg-rose-500/20 border-rose-500 text-rose-400 transition';
+        btnBuy.className = 'min-h-[44px] py-3 rounded-xl font-bold text-sm border bg-slate-950 border-slate-800 text-slate-400 transition';
       }
       updateSlippagePreview();
+      syncAutoPnlIfApplicable();
     }
 
     // อัปเดต UI ปุ่มสถานะในฟอร์ม
-    function setFormStatus(status) {
+    function setFormStatus(status, options = {}) {
+      const { fromUserClick = false } = options;
       formStatus = status;
       document.querySelectorAll('.status-btn').forEach(btn => {
         const s = btn.dataset.status;
         if (s === status) {
-          btn.className = 'status-btn py-2 rounded-xl text-xs font-bold border bg-amber-500 text-slate-950 border-amber-500 transition';
+          btn.className = 'status-btn min-h-[44px] py-2 rounded-xl text-xs font-bold border bg-amber-500 text-slate-950 border-amber-500 transition';
         } else {
-          btn.className = 'status-btn py-2 rounded-xl text-xs font-medium border bg-slate-950 text-slate-400 border-slate-800 transition';
+          btn.className = 'status-btn min-h-[44px] py-2 rounded-xl text-xs font-medium border bg-slate-950 text-slate-400 border-slate-800 transition';
         }
       });
       const pnlInput = document.getElementById('inputPnlUsc');
       if (status === 'OPEN') {
+        pnlManualOverride = false;
         pnlInput.value = '';
         pnlInput.disabled = true;
         pnlInput.classList.add('opacity-50');
         document.getElementById('pnlUsdPreview').textContent = 'ยังเปิดอยู่';
+        updatePnlHelperUI();
       } else {
         pnlInput.disabled = false;
         pnlInput.classList.remove('opacity-50');
+        if (fromUserClick && (status === 'TP' || status === 'SL')) {
+          syncAutoPnlIfApplicable(true);
+        } else {
+          syncAutoPnlIfApplicable(false);
+        }
         updatePnlPreview();
       }
     }
@@ -743,13 +1474,15 @@
       document.getElementById('tradeId').value = '';
       document.getElementById('tradeForm').reset();
       document.getElementById('inputDateTime').value = getNowLocalInput();
+      document.getElementById('inputSpread').value = '';
       document.getElementById('inputLot').value = '0.01';
+      pnlManualOverride = false;
       setFormSide('BUY');
       setFormStatus('OPEN');
       document.getElementById('tradeModal').classList.remove('hidden');
     }
 
-    // เปิด Modal แก้ไข/ปิดออเดอร์
+    // เปิด Modal แก้ไข/ปิดออเดอร์ (รองรับข้อมูลเก่าที่ไม่มีฟิลด์ spread)
     window.editTrade = function(id) {
       const t = state.trades.find(item => item.id === id);
       if (!t) return;
@@ -759,15 +1492,29 @@
       document.getElementById('inputDelay').value = t.delay ?? '';
       document.getElementById('inputBotPrice').value = t.botPrice ?? '';
       document.getElementById('inputActualEntry').value = t.actualEntry ?? '';
+      const existingSpread = parseOptionalSpread(t.spread);
+      document.getElementById('inputSpread').value = existingSpread !== null ? existingSpread : '';
       document.getElementById('inputSL').value = t.sl ?? '';
       document.getElementById('inputTP').value = t.tp ?? '';
       document.getElementById('inputLot').value = t.lot ?? '0.01';
       document.getElementById('inputNote').value = t.note ?? '';
+
+      // หากเป็นไม้ที่ปิดไปแล้วและมีค่า pnlUsc เดิมบันทึกอยู่ ให้ล็อกค่าเดิมไว้เสมอ ไม่คำนวณทับอัตโนมัติ
+      const hasSavedClosedPnl = (
+        t.status !== 'OPEN' &&
+        t.pnlUsc !== undefined &&
+        t.pnlUsc !== null &&
+        String(t.pnlUsc).trim() !== '' &&
+        Number.isFinite(Number(t.pnlUsc))
+      );
+      pnlManualOverride = hasSavedClosedPnl;
+
       setFormSide(t.side || 'BUY');
       setFormStatus(t.status || 'OPEN');
-      if (t.status !== 'OPEN') {
-        document.getElementById('inputPnlUsc').value = t.pnlUsc ?? '';
+      if (hasSavedClosedPnl) {
+        document.getElementById('inputPnlUsc').value = Number(t.pnlUsc).toFixed(2);
         updatePnlPreview();
+        updatePnlHelperUI();
       }
       updateSlippagePreview();
       document.getElementById('tradeModal').classList.remove('hidden');
@@ -783,7 +1530,7 @@
       });
     };
 
-    // Export CSV (รองรับภาษาไทย UTF-8 BOM)
+    // Export CSV (รองรับภาษาไทย UTF-8 BOM และฟิลด์ Spread แบบไม่บังคับ)
     function exportCSV() {
       if (state.trades.length === 0) {
         showToast('ยังไม่มีข้อมูลสำหรับ Export', true);
@@ -791,19 +1538,19 @@
       }
       const headers = [
         'DateTime', 'Side', 'Status', 'Lot_Cent', 'Bot_Close_Price', 'Actual_Entry',
-        'Slippage_Pips', 'Slippage_USD', 'Delay_Min', 'SL', 'TP', 'PnL_USC', 'PnL_USD', 'Note'
+        'Slippage_Pips', 'Slippage_USD', 'Spread_Pips', 'Delay_Min', 'SL', 'TP', 'PnL_USC', 'PnL_USD', 'Note'
       ];
-      const rows = state.trades
-        .slice()
-        .sort((a, b) => new Date(a.datetime) - new Date(b.datetime))
+      const rows = sortTradesChronologically(state.trades)
         .map(t => {
           const slip = calcSlippage(t.side, Number(t.botPrice), Number(t.actualEntry));
+          const spreadVal = parseOptionalSpread(t.spread);
+          const spreadCsv = spreadVal !== null ? spreadVal.toFixed(1) : '';
           const pnlUsc = t.status === 'OPEN' ? '' : (Number(t.pnlUsc) || 0).toFixed(2);
           const pnlUsd = t.status === 'OPEN' ? '' : ((Number(t.pnlUsc) || 0) / 100).toFixed(2);
           const safeNote = `"${String(t.note || '').replace(/"/g, '""')}"`;
           return [
             t.datetime, t.side, t.status, t.lot, t.botPrice, t.actualEntry,
-            slip.pips.toFixed(1), slip.usd.toFixed(2), t.delay ?? '', t.sl ?? '', t.tp ?? '',
+            slip.pips.toFixed(1), slip.usd.toFixed(2), spreadCsv, t.delay ?? '', t.sl ?? '', t.tp ?? '',
             pnlUsc, pnlUsd, safeNote
           ].join(',');
         });
@@ -831,10 +1578,262 @@
       URL.revokeObjectURL(url);
     }
 
+    /**
+     * ตรวจสอบโครงสร้างและความถูกต้องของไฟล์สำรอง JSON ก่อนนำเข้า
+     * รองรับทั้งไฟล์สำรองรุ่นเก่า (ไม่มีฟิลด์ spread) และรุ่นปัจจุบัน
+     */
+    const VALID_SIDES = new Set(['BUY', 'SELL']);
+    const VALID_STATUSES = new Set(['OPEN', 'TP', 'SL', 'MANUAL']);
+
+    function isValidOptionalNonNegField(val) {
+      if (val === undefined || val === null || val === '') return true;
+      if (typeof val === 'boolean' || typeof val === 'object') return false;
+      const str = String(val).trim();
+      if (str === '') return true;
+      const num = Number(str);
+      return Number.isFinite(num) && num >= 0;
+    }
+
+    function validateBackupJson(rawText) {
+      if (typeof rawText !== 'string' || rawText.trim() === '') {
+        return { ok: false, error: 'ไฟล์ว่างเปล่าหรือไม่สามารถอ่านข้อมูลได้' };
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (err) {
+        return { ok: false, error: 'รูปแบบไฟล์ JSON ไม่ถูกต้อง (Syntax Error)' };
+      }
+
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, error: 'โครงสร้าง JSON ไม่ถูกต้อง (ต้องเป็น Object ข้อมูลสำรอง)' };
+      }
+
+      if (!Array.isArray(parsed.trades)) {
+        return { ok: false, error: 'โครงสร้าง JSON ไม่ถูกต้อง: ไม่พบรายการ trades ที่เป็น Array' };
+      }
+
+      let validatedInitialBalance = null;
+      if (parsed.initialBalanceUsc !== undefined && parsed.initialBalanceUsc !== null) {
+        if (
+          typeof parsed.initialBalanceUsc === 'boolean' ||
+          typeof parsed.initialBalanceUsc === 'object' ||
+          String(parsed.initialBalanceUsc).trim() === '' ||
+          !Number.isFinite(Number(parsed.initialBalanceUsc)) ||
+          Number(parsed.initialBalanceUsc) <= 0
+        ) {
+          return { ok: false, error: 'ค่า initialBalanceUsc ในไฟล์ต้องเป็นตัวเลขมากกว่า 0' };
+        }
+        validatedInitialBalance = Number(parsed.initialBalanceUsc);
+      }
+
+      const normalizedTrades = [];
+      const seenIdsInFile = new Set();
+
+      for (let i = 0; i < parsed.trades.length; i++) {
+        const item = parsed.trades[i];
+        const rowLabel = `ไม้ลำดับที่ ${i + 1}`;
+
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          return { ok: false, error: `ข้อมูล${rowLabel}ไม่ใช่ Object ที่ถูกต้อง` };
+        }
+
+        // 1. ตรวจสอบ id
+        const rawId = typeof item.id === 'string'
+          ? item.id.trim()
+          : (typeof item.id === 'number' && Number.isFinite(item.id) ? String(item.id) : '');
+        if (!rawId) {
+          return { ok: false, error: `${rowLabel}ไม่มีรหัส id ที่ถูกต้อง` };
+        }
+
+        // 2. ตรวจสอบ side และ status
+        if (!VALID_SIDES.has(item.side)) {
+          return { ok: false, error: `${rowLabel}มีค่า side ไม่ถูกต้อง (ต้องเป็น BUY หรือ SELL)` };
+        }
+        if (!VALID_STATUSES.has(item.status)) {
+          return { ok: false, error: `${rowLabel}มีค่า status ไม่ถูกต้อง` };
+        }
+
+        // 3. ตรวจสอบ datetime
+        if (typeof item.datetime !== 'string' || item.datetime.trim() === '' || Number.isNaN(Date.parse(item.datetime))) {
+          return { ok: false, error: `${rowLabel}มีวันเวลา (datetime) ไม่ถูกต้อง` };
+        }
+
+        // 4. ตรวจสอบราคา Bot และราคากดจริง
+        const botPrice = Number(item.botPrice);
+        const actualEntry = Number(item.actualEntry);
+        if (
+          item.botPrice === undefined || item.botPrice === null || String(item.botPrice).trim() === '' || typeof item.botPrice === 'boolean' || !Number.isFinite(botPrice) || botPrice <= 0 ||
+          item.actualEntry === undefined || item.actualEntry === null || String(item.actualEntry).trim() === '' || typeof item.actualEntry === 'boolean' || !Number.isFinite(actualEntry) || actualEntry <= 0
+        ) {
+          return { ok: false, error: `${rowLabel}มีราคา Bot หรือราคากดจริงไม่ถูกต้อง` };
+        }
+
+        // 5. ตรวจสอบขนาด Lot (หากเป็นข้อมูลเก่าที่ไม่ได้ระบุ ให้ใช้ค่าเริ่มต้น 0.01)
+        let lot = 0.01;
+        if (item.lot !== undefined && item.lot !== null && String(item.lot).trim() !== '') {
+          if (typeof item.lot === 'boolean' || typeof item.lot === 'object' || !Number.isFinite(Number(item.lot)) || Number(item.lot) <= 0) {
+            return { ok: false, error: `${rowLabel}มีขนาด Lot ไม่ถูกต้อง` };
+          }
+          lot = Number(item.lot);
+        }
+
+        // 6. ตรวจสอบ PnL (USC)
+        let pnlUsc = 0;
+        if (item.status !== 'OPEN' && item.pnlUsc !== undefined && item.pnlUsc !== null && String(item.pnlUsc).trim() !== '') {
+          if (typeof item.pnlUsc === 'boolean' || typeof item.pnlUsc === 'object' || !Number.isFinite(Number(item.pnlUsc))) {
+            return { ok: false, error: `${rowLabel}มีค่ากำไร/ขาดทุน (pnlUsc) ไม่ถูกต้อง` };
+          }
+          pnlUsc = Number(item.pnlUsc);
+        }
+
+        // 7. ตรวจสอบฟิลด์ตัวเลขไม่บังคับ (delay, spread, sl, tp)
+        if (!isValidOptionalNonNegField(item.delay)) {
+          return { ok: false, error: `${rowLabel}มีค่า Delay ไม่ถูกต้อง` };
+        }
+        if (!isValidOptionalNonNegField(item.spread)) {
+          return { ok: false, error: `${rowLabel}มีค่า Spread ไม่ถูกต้อง (ต้องเป็นตัวเลข >= 0 หรือเว้นว่าง)` };
+        }
+        if (!isValidOptionalNonNegField(item.sl) || !isValidOptionalNonNegField(item.tp)) {
+          return { ok: false, error: `${rowLabel}มีค่า SL หรือ TP ไม่ถูกต้อง` };
+        }
+
+        // ข้ามกรณีมี id ซ้ำกันเองภายในไฟล์เดียวเพื่อป้องกัน Primary Key ชนกัน
+        if (seenIdsInFile.has(rawId)) continue;
+        seenIdsInFile.add(rawId);
+
+        const normalizedTrade = {
+          ...item,
+          id: rawId,
+          datetime: item.datetime.trim(),
+          side: item.side,
+          botPrice,
+          actualEntry,
+          delay: item.delay ?? '',
+          sl: item.sl ?? '',
+          tp: item.tp ?? '',
+          lot,
+          status: item.status,
+          pnlUsc,
+          note: item.note !== undefined && item.note !== null ? String(item.note) : ''
+        };
+
+        const parsedSpread = parseOptionalSpread(item.spread);
+        if (parsedSpread !== null) {
+          normalizedTrade.spread = parsedSpread;
+        } else if ('spread' in item) {
+          normalizedTrade.spread = null;
+        }
+
+        normalizedTrades.push(normalizedTrade);
+      }
+
+      return {
+        ok: true,
+        initialBalanceUsc: validatedInitialBalance,
+        trades: normalizedTrades
+      };
+    }
+
+    // เปิด Modal แสดงจำนวนไม้ที่จะนำเข้า และให้เลือกโหมด Merge หรือ Replace
+    function openImportPreviewModal(validated, fileName = '') {
+      const existingIds = new Set(state.trades.map(t => String(t.id)));
+      const newUniqueTrades = validated.trades.filter(t => !existingIds.has(String(t.id)));
+      const duplicateCount = validated.trades.length - newUniqueTrades.length;
+      const previewInitBal = validated.initialBalanceUsc ?? state.initialBalanceUsc;
+
+      pendingImportPayload = {
+        initialBalanceUsc: validated.initialBalanceUsc,
+        allTrades: validated.trades,
+        newUniqueTrades,
+        duplicateCount
+      };
+
+      document.getElementById('importFileName').textContent = fileName ? `ไฟล์: ${fileName}` : '';
+      document.getElementById('importTotalCount').textContent = `${validated.trades.length} ไม้`;
+      document.getElementById('importNewCount').textContent = `${newUniqueTrades.length} ไม้`;
+      document.getElementById('importDupCount').textContent = `${duplicateCount} ไม้`;
+      document.getElementById('importInitBal').textContent = `${fmtNum(previewInitBal, 2)} USC`;
+      document.getElementById('btnImportMergeBadge').textContent = `+${newUniqueTrades.length} ไม้`;
+      document.getElementById('btnImportReplaceBadge').textContent = `${validated.trades.length} ไม้`;
+
+      document.getElementById('importModal').classList.remove('hidden');
+    }
+
+    function closeImportModal() {
+      pendingImportPayload = null;
+      document.getElementById('importModal').classList.add('hidden');
+    }
+
+    // ดำเนินการนำเข้าตามโหมดที่ผู้ใช้เลือก ('MERGE' หรือ 'REPLACE')
+    function applyImportPayload(mode) {
+      if (!pendingImportPayload) return;
+
+      if (mode === 'MERGE') {
+        const existingIds = new Set(state.trades.map(t => String(t.id)));
+        const toAdd = pendingImportPayload.allTrades.filter(t => !existingIds.has(String(t.id)));
+        const skippedCount = pendingImportPayload.allTrades.length - toAdd.length;
+        state.trades = [...state.trades, ...toAdd];
+        saveState();
+        renderAll();
+        closeImportModal();
+        document.getElementById('settingsModal').classList.add('hidden');
+        showToast(`Merge สำเร็จ: เพิ่มใหม่ ${toAdd.length} ไม้ (ข้ามซ้ำ ${skippedCount} ไม้)`);
+      } else if (mode === 'REPLACE') {
+        if (pendingImportPayload.initialBalanceUsc !== null) {
+          state.initialBalanceUsc = pendingImportPayload.initialBalanceUsc;
+        }
+        state.trades = [...pendingImportPayload.allTrades];
+        saveState();
+        renderAll();
+        closeImportModal();
+        document.getElementById('settingsModal').classList.add('hidden');
+        showToast(`Replace สำเร็จ: แทนที่ข้อมูลทั้งหมด ${state.trades.length} ไม้`);
+      }
+    }
+
+    // ประมวลผลไฟล์ JSON ที่ผู้ใช้เลือก
+    function handleImportJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onerror = () => {
+        showToast('ไม่สามารถอ่านไฟล์ได้ กรุณาลองใหม่', true);
+      };
+      reader.onload = ev => {
+        const validation = validateBackupJson(String(ev.target?.result ?? ''));
+        if (!validation.ok) {
+          showToast(validation.error, true);
+          return;
+        }
+        openImportPreviewModal(validation, file.name);
+      };
+      reader.readAsText(file);
+    }
     function renderAll() {
       renderDashboard();
       renderTrades();
     }
+
+    // ผูก Event Listeners สำหรับกราฟ Equity Curve (รองรับแตะ/ลากบนมือถือและชี้เมาส์)
+    const equitySvgEl = document.getElementById('equitySvg');
+    equitySvgEl.addEventListener('click', handleEquityChartPointer);
+    equitySvgEl.addEventListener('pointerdown', handleEquityChartPointer);
+    equitySvgEl.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse' || e.buttons > 0) handleEquityChartPointer(e);
+    });
+    equitySvgEl.addEventListener('touchstart', handleEquityChartPointer, { passive: true });
+    equitySvgEl.addEventListener('touchmove', handleEquityChartPointer, { passive: true });
+
+    // Event Delegation สำหรับปุ่มแก้ไข / ลบในรายการเทรด
+    document.getElementById('tradeList').addEventListener('click', e => {
+      const actionBtn = e.target.closest('button[data-action]');
+      if (!actionBtn) return;
+      const id = actionBtn.getAttribute('data-id');
+      const action = actionBtn.getAttribute('data-action');
+      if (action === 'edit') window.editTrade(id);
+      else if (action === 'delete') window.deleteTrade(id);
+    });
 
     // ผูก Event Listeners
     document.getElementById('btnAddTrade').addEventListener('click', openAddModal);
@@ -845,16 +1844,45 @@
     document.getElementById('btnSideSell').addEventListener('click', () => setFormSide('SELL'));
 
     document.querySelectorAll('.status-btn').forEach(btn => {
-      btn.addEventListener('click', () => setFormStatus(btn.dataset.status));
+      btn.addEventListener('click', () => setFormStatus(btn.dataset.status, { fromUserClick: true }));
     });
 
-    document.getElementById('inputBotPrice').addEventListener('input', updateSlippagePreview);
-    document.getElementById('inputActualEntry').addEventListener('input', updateSlippagePreview);
-    document.getElementById('inputPnlUsc').addEventListener('input', updatePnlPreview);
+    document.getElementById('inputBotPrice').addEventListener('input', () => {
+      updateSlippagePreview();
+      syncAutoPnlIfApplicable();
+    });
+    document.getElementById('inputActualEntry').addEventListener('input', () => {
+      updateSlippagePreview();
+      syncAutoPnlIfApplicable();
+    });
+    document.getElementById('inputSL').addEventListener('input', () => syncAutoPnlIfApplicable());
+    document.getElementById('inputTP').addEventListener('input', () => syncAutoPnlIfApplicable());
+    document.getElementById('inputLot').addEventListener('input', () => syncAutoPnlIfApplicable());
+
+    document.getElementById('inputPnlUsc').addEventListener('input', () => {
+      const raw = document.getElementById('inputPnlUsc').value.trim();
+      pnlManualOverride = raw !== '';
+      updatePnlPreview();
+      updatePnlHelperUI();
+    });
+
+    document.getElementById('btnRecalcPnl').addEventListener('click', () => {
+      syncAutoPnlIfApplicable(true);
+    });
 
     // บันทึกฟอร์ม
     document.getElementById('tradeForm').addEventListener('submit', e => {
       e.preventDefault();
+      const rawSpreadStr = document.getElementById('inputSpread').value.trim();
+      let spreadValue = null;
+      if (rawSpreadStr !== '') {
+        spreadValue = parseOptionalSpread(rawSpreadStr);
+        if (spreadValue === null) {
+          showToast('กรุณากรอกค่า Spread เป็นตัวเลขตั้งแต่ 0 ขึ้นไป (หรือเว้นว่าง)', true);
+          return;
+        }
+      }
+
       const id = document.getElementById('tradeId').value || ('tr_' + Date.now());
       const tradeObj = {
         id,
@@ -862,6 +1890,7 @@
         side: formSide,
         botPrice: parseFloat(document.getElementById('inputBotPrice').value),
         actualEntry: parseFloat(document.getElementById('inputActualEntry').value),
+        spread: spreadValue,
         delay: document.getElementById('inputDelay').value,
         sl: document.getElementById('inputSL').value,
         tp: document.getElementById('inputTP').value,
@@ -873,7 +1902,7 @@
 
       const existingIdx = state.trades.findIndex(t => t.id === id);
       if (existingIdx >= 0) {
-        state.trades[existingIdx] = tradeObj;
+        state.trades[existingIdx] = { ...state.trades[existingIdx], ...tradeObj };
         showToast('อัปเดตออเดอร์เรียบร้อย');
       } else {
         state.trades.push(tradeObj);
@@ -891,9 +1920,9 @@
         currentFilter = btn.dataset.filter;
         document.querySelectorAll('.filter-btn').forEach(b => {
           if (b.dataset.filter === currentFilter) {
-            b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition shrink-0';
+            b.className = 'filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition shrink-0';
           } else {
-            b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0';
+            b.className = 'filter-btn min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0';
           }
         });
         renderTrades();
@@ -923,31 +1952,23 @@
     });
 
     document.getElementById('btnQuickExportCsv').addEventListener('click', exportCSV);
+    document.getElementById('btnQuickExportJson').addEventListener('click', exportJSON);
     document.getElementById('btnExportCsv').addEventListener('click', exportCSV);
     document.getElementById('btnExportJson').addEventListener('click', exportJSON);
 
-    // นำเข้า JSON
+    // นำเข้า JSON (Validate ก่อนทุกครั้ง + ให้เลือก Merge หรือ Replace)
     document.getElementById('inputImportJson').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          if (!Array.isArray(parsed.trades)) throw new Error('Invalid format');
-          state.initialBalanceUsc = Number(parsed.initialBalanceUsc) || 3000;
-          state.trades = parsed.trades;
-          saveState();
-          renderAll();
-          document.getElementById('settingsModal').classList.add('hidden');
-          showToast(`นำเข้าข้อมูลสำเร็จ (${state.trades.length} ไม้)`);
-        } catch (err) {
-          showToast('ไฟล์ JSON ไม่ถูกต้อง', true);
-        }
-      };
-      reader.readAsText(file);
+      const file = e.target.files && e.target.files[0];
       e.target.value = '';
+      if (!file) return;
+      handleImportJsonFile(file);
     });
+
+    document.getElementById('btnImportMerge').addEventListener('click', () => applyImportPayload('MERGE'));
+    document.getElementById('btnImportReplace').addEventListener('click', () => applyImportPayload('REPLACE'));
+    document.getElementById('btnImportCancel').addEventListener('click', closeImportModal);
+    document.getElementById('btnCloseImportModal').addEventListener('click', closeImportModal);
+    document.getElementById('importModalBackdrop').addEventListener('click', closeImportModal);
 
     // ล้างข้อมูลทั้งหมด
     document.getElementById('btnClearAll').addEventListener('click', () => {
